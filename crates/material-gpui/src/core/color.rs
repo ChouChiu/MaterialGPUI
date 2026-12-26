@@ -15,19 +15,29 @@ use super::tokens::ColorRole;
 /// Scheme variant, how far palettes drift from the seed's hue and chroma
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SchemeVariant {
+    /// Default Material You palette with muted secondary and shifted tertiary hues
     #[default]
     TonalSpot,
+    /// Low-chroma palette close to grayscale
     Neutral,
+    /// Higher-chroma primary and secondary palettes
     Vibrant,
+    /// Detached, playful tertiary and secondary hues for expressive themes
     Expressive,
+    /// Preserves the exact source color as primary container regardless of chroma
     Fidelity,
+    /// Preserves the source color while keeping secondary and tertiary harmonious
     Content,
+    /// Playful scheme pairing chromatic accents with neutral surfaces
     Rainbow,
+    /// Playful scheme with a distinct shifted primary and secondary pairing
     FruitSalad,
+    /// Pure grayscale scheme with zero chroma
     Monochrome,
 }
 
 impl SchemeVariant {
+    /// All nine scheme variants in display order
     pub const ALL: [Self; 9] = [
         Self::TonalSpot,
         Self::Neutral,
@@ -58,13 +68,19 @@ impl SchemeVariant {
 /// Color spec revision, 2025 and later are the M3 Expressive color rules
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ColorSpec {
+    /// Original Material 3 (2021) dynamic color rules
     Spec2021,
+    /// Material 3 Expressive (2025) dynamic color rules
     #[default]
     Spec2025,
+    /// Material 3 (2026) dynamic color rules
     Spec2026,
 }
 
 impl ColorSpec {
+    /// All supported color spec revisions in chronological order
+    pub const ALL: [Self; 3] = [Self::Spec2021, Self::Spec2025, Self::Spec2026];
+
     /// The revision a design style is specified against: baseline M3 keeps the 2021 rules,
     /// M3 Expressive uses the 2025 ones
     pub const fn for_style(style: DesignStyle) -> Self {
@@ -83,15 +99,20 @@ impl ColorSpec {
 /// The three user-selectable contrast levels
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Contrast {
+    /// Default WCAG AA contrast (`0.0`)
     #[default]
     Standard,
+    /// Elevated contrast (`0.5`)
     Medium,
+    /// Maximum WCAG AAA-oriented contrast (`1.0`)
     High,
 }
 
 impl Contrast {
+    /// All three contrast levels from lowest to highest
     pub const ALL: [Self; 3] = [Self::Standard, Self::Medium, Self::High];
 
+    /// Upstream numeric contrast level (`0.0`, `0.5`, or `1.0`)
     pub const fn level(self) -> f64 {
         match self {
             Self::Standard => 0.0,
@@ -106,9 +127,13 @@ impl Contrast {
 pub struct ColorConfig {
     /// Seed as `0xRRGGBB`
     pub seed: u32,
+    /// Palette generation algorithm
     pub variant: SchemeVariant,
+    /// Material dynamic color specification revision
     pub spec: ColorSpec,
+    /// Requested contrast tier
     pub contrast: Contrast,
+    /// Whether to generate the dark theme (`true`) or light theme (`false`)
     pub dark: bool,
 }
 
@@ -116,6 +141,7 @@ impl ColorConfig {
     /// Google's baseline purple
     pub const BASELINE_SEED: u32 = 0x6750A4;
 
+    /// Build a light, standard-contrast `TonalSpot` config using [`ColorSpec::Spec2025`]
     pub const fn new(seed: u32) -> Self {
         Self { seed, variant: SchemeVariant::TonalSpot, spec: ColorSpec::Spec2025, contrast: Contrast::Standard, dark: false }
     }
@@ -131,7 +157,9 @@ impl Default for ColorConfig {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ColorScheme {
     roles: [Hsla; ColorRole::ALL.len()],
+    /// Elevation shadow color for this scheme
     pub shadow: Hsla,
+    /// Whether this scheme is dark (`true`) or light (`false`)
     pub dark: bool,
     palettes: [TonalPalette; PaletteRole::ALL.len()],
 }
@@ -139,18 +167,26 @@ pub struct ColorScheme {
 /// The six HCT tonal palettes underlying a Material color scheme
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PaletteRole {
+    /// Key accent palette
     Primary,
+    /// Supporting accent palette
     Secondary,
+    /// Complementary accent palette
     Tertiary,
+    /// Surfaces and high-emphasis text palette
     Neutral,
+    /// Outlines, surface variants and medium-emphasis text palette
     NeutralVariant,
+    /// Semantic error palette
     Error,
 }
 
 impl PaletteRole {
+    /// All six tonal palettes in Material spec order
     pub const ALL: [Self; 6] = [Self::Primary, Self::Secondary, Self::Tertiary, Self::Neutral, Self::NeutralVariant, Self::Error];
 }
 
+/// Convert an opaque `0xRRGGBB` color into GPUI [`Hsla`]
 pub fn hsla(rgb: u32) -> Hsla {
     Rgba { r: ((rgb >> 16) & 0xFF) as f32 / 255.0, g: ((rgb >> 8) & 0xFF) as f32 / 255.0, b: (rgb & 0xFF) as f32 / 255.0, a: 1.0 }.into()
 }
@@ -257,6 +293,7 @@ fn pick(s: &Scheme, role: ColorRole) -> Rgb {
 }
 
 impl ColorScheme {
+    /// Resolve all semantic [`ColorRole`]s and tonal palettes for `config`
     pub fn new(config: ColorConfig) -> Self {
         let source = Rgb::from_u32(config.seed);
         // Resolve only the requested brightness, and retain the very same palettes the roles
@@ -381,5 +418,49 @@ mod tests {
         let high = ColorScheme::new(ColorConfig { contrast: Contrast::High, ..ColorConfig::default() });
         let r = |s: &ColorScheme| contrast_ratio(s[ColorRole::OnSurfaceVariant], s[ColorRole::Surface]);
         assert!(r(&high) > r(&base));
+    }
+
+    #[test]
+    fn spec_2026_meets_wcag_aa_and_differs_from_2021() {
+        use ColorRole as R;
+        assert_eq!(ColorSpec::for_style(DesignStyle::Md3), ColorSpec::Spec2021);
+        assert_eq!(ColorSpec::for_style(DesignStyle::M3e), ColorSpec::Spec2025);
+        assert_eq!(ColorSpec::ALL, [ColorSpec::Spec2021, ColorSpec::Spec2025, ColorSpec::Spec2026]);
+
+        let pairs = [
+            (R::OnPrimary, R::Primary),
+            (R::OnSecondary, R::Secondary),
+            (R::OnTertiary, R::Tertiary),
+            (R::OnError, R::Error),
+            (R::OnPrimaryContainer, R::PrimaryContainer),
+            (R::OnSecondaryContainer, R::SecondaryContainer),
+            (R::OnTertiaryContainer, R::TertiaryContainer),
+            (R::OnErrorContainer, R::ErrorContainer),
+            (R::OnSurface, R::Surface),
+            (R::OnSurfaceVariant, R::SurfaceContainerHighest),
+            (R::InverseOnSurface, R::InverseSurface),
+            (R::OnPrimaryFixed, R::PrimaryFixed),
+            (R::OnSecondaryFixed, R::SecondaryFixed),
+            (R::OnTertiaryFixed, R::TertiaryFixed),
+        ];
+        for contrast in Contrast::ALL {
+            for variant in SchemeVariant::ALL {
+                for dark in [false, true] {
+                    for seed in [ColorConfig::BASELINE_SEED, 0x3DAEE9] {
+                        let s = ColorScheme::new(ColorConfig { seed, variant, dark, contrast, spec: ColorSpec::Spec2026 });
+                        for (fg, bg) in pairs {
+                            let ratio = contrast_ratio(s[fg], s[bg]);
+                            assert!(
+                                ratio >= 4.5,
+                                "Spec2026 {fg:?} on {bg:?} {contrast:?} {variant:?} dark={dark} seed={seed:06X}: {ratio}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        let s2021 = ColorScheme::new(ColorConfig { spec: ColorSpec::Spec2021, ..ColorConfig::default() });
+        let s2026 = ColorScheme::new(ColorConfig { spec: ColorSpec::Spec2026, ..ColorConfig::default() });
+        assert_ne!(to_rgb(s2021[R::InverseSurface]), to_rgb(s2026[R::InverseSurface]));
     }
 }

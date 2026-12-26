@@ -11,7 +11,9 @@ use super::tokens::{Easing, MotionKey, expressive_motion as ex, standard_motion 
 /// Damping ratio and stiffness of one motion-scheme spring, mass is always 1
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Spring {
+    /// Dimensionless damping ratio (`1.0` is critically damped, `< 1.0` underdamped)
     pub damping_ratio: f32,
+    /// Spring stiffness constant `k`
     pub stiffness: f32,
 }
 
@@ -25,7 +27,9 @@ impl Spring {
 /// Timing curve used for baseline (`Md3`) and Flutter-aligned timed transitions
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Curve {
+    /// Constant velocity (`f(t) = t`)
     Linear,
+    /// Single cubic Bézier easing segment
     Cubic(Easing),
     /// Flutter `Curves.easeInOutCubicEmphasized` (two-segment cubic through `(0.166666, 0.4)`)
     Emphasized,
@@ -78,31 +82,52 @@ pub fn interval(t: f32, begin: f32, end: f32, curve: Curve) -> f32 {
 pub mod curve {
     use super::{Curve, Easing};
 
+    /// Linear interpolation (`Curves.linear`)
     pub const LINEAR: Curve = Curve::Linear;
+    /// General-purpose ease (`Curves.ease`, cubic `(0.25, 0.1, 0.25, 1.0)`)
     pub const EASE: Curve = Curve::Cubic(Easing::new(0.25, 0.1, 0.25, 1.0));
+    /// Accelerating ease-in (`Curves.easeIn`, cubic `(0.42, 0.0, 1.0, 1.0)`)
     pub const EASE_IN: Curve = Curve::Cubic(Easing::new(0.42, 0.0, 1.0, 1.0));
+    /// Decelerating ease-out (`Curves.easeOut`, cubic `(0.0, 0.0, 0.58, 1.0)`)
     pub const EASE_OUT: Curve = Curve::Cubic(Easing::new(0.0, 0.0, 0.58, 1.0));
+    /// Symmetric ease-in-out (`Curves.easeInOut`, cubic `(0.42, 0.0, 0.58, 1.0)`)
     pub const EASE_IN_OUT: Curve = Curve::Cubic(Easing::new(0.42, 0.0, 0.58, 1.0));
+    /// Material standard fast-out slow-in (`Curves.fastOutSlowIn`, cubic `(0.4, 0.0, 0.2, 1.0)`)
     pub const FAST_OUT_SLOW_IN: Curve = Curve::Cubic(Easing::new(0.4, 0.0, 0.2, 1.0));
+    /// Slight overshoot ease-out (`Curves.easeOutBack`, cubic `(0.175, 0.885, 0.32, 1.275)`)
     pub const EASE_OUT_BACK: Curve = Curve::Cubic(Easing::new(0.175, 0.885, 0.32, 1.275));
+    /// Circular ease-in (`Curves.easeInCirc`, cubic `(0.6, 0.04, 0.98, 0.335)`)
     pub const EASE_IN_CIRC: Curve = Curve::Cubic(Easing::new(0.6, 0.04, 0.98, 0.335));
+    /// Quartic ease-in-out (`Curves.easeInOutQuart`, cubic `(0.77, 0.0, 0.175, 1.0)`)
     pub const EASE_IN_OUT_QUART: Curve = Curve::Cubic(Easing::new(0.77, 0.0, 0.175, 1.0));
+    /// Two-segment M3 emphasized curve (`Curves.easeInOutCubicEmphasized`)
     pub const EMPHASIZED: Curve = Curve::Emphasized;
+    /// M3 emphasized decelerate for entering elements (`(0.05, 0.7, 0.1, 1.0)`)
     pub const EMPHASIZED_DECELERATE: Curve = Curve::Cubic(Easing::new(0.05, 0.7, 0.1, 1.0));
+    /// M3 emphasized accelerate for exiting elements (`(0.3, 0.0, 0.8, 0.15)`)
     pub const EMPHASIZED_ACCELERATE: Curve = Curve::Cubic(Easing::new(0.3, 0.0, 0.8, 0.15));
+    /// M3 standard easing (`(0.2, 0.0, 0.0, 1.0)`)
     pub const STANDARD: Curve = Curve::Cubic(Easing::new(0.2, 0.0, 0.0, 1.0));
+    /// M3 standard decelerate (`(0.0, 0.0, 0.0, 1.0)`)
     pub const STANDARD_DECELERATE: Curve = Curve::Cubic(Easing::new(0.0, 0.0, 0.0, 1.0));
+    /// M3 standard accelerate (`(0.3, 0.0, 1.0, 1.0)`)
     pub const STANDARD_ACCELERATE: Curve = Curve::Cubic(Easing::new(0.3, 0.0, 1.0, 1.0));
+    /// M3 legacy decelerate (`(0.0, 0.0, 0.2, 1.0)`)
     pub const LEGACY_DECELERATE: Curve = Curve::Cubic(Easing::new(0.0, 0.0, 0.2, 1.0));
+    /// M3 legacy accelerate (`(0.4, 0.0, 1.0, 1.0)`)
     pub const LEGACY_ACCELERATE: Curve = Curve::Cubic(Easing::new(0.4, 0.0, 1.0, 1.0));
 }
 
 /// Duration and curve specification for a timed transition
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TimedSpec {
+    /// Enter (forward) duration in milliseconds
     pub enter_ms: f32,
+    /// Exit (reverse) duration in milliseconds
     pub exit_ms: f32,
+    /// Easing curve applied when entering (`0.0 -> 1.0`)
     pub enter_curve: Curve,
+    /// Easing curve applied when exiting (`1.0 -> 0.0`)
     pub exit_curve: Curve,
     /// Use `exit_curve.apply_flipped` when moving down/closing (matches Flutter `reverseCurve = curve.flipped`)
     pub flip_exit: bool,

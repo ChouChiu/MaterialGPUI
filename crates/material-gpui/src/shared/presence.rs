@@ -102,6 +102,23 @@ pub(crate) fn timed_presence(
     timeline
 }
 
+/// Evaluate a [`TimedSpec`] against a [`Timeline`] sample
+///
+/// While exiting, `t.value` runs from `1.0` down to `0.0` (so elapsed exit fraction is
+/// `1.0 - t.value`). Applying `exit_curve` to the elapsed exit fraction gives
+/// `1.0 - exit_curve.apply(1.0 - t.value) == exit_curve.apply_flipped(t.value)`; when
+/// `flip_exit` is set (matching Flutter `reverseCurve = curve.flipped`), the two flips cancel
+/// and the curve evaluates directly as `exit_curve.apply(t.value)`.
+fn eval_timed(timed: TimedSpec, t: Timeline) -> f32 {
+    if t.entering {
+        timed.enter_curve.apply(t.value)
+    } else if timed.flip_exit {
+        timed.exit_curve.apply(t.value)
+    } else {
+        timed.exit_curve.apply_flipped(t.value)
+    }
+}
+
 /// Dual-track enter/exit presence: Flutter timed curve in `Md3`, M3 Expressive spring in `M3e`
 ///
 /// Returns `None` once the surface has fully exited, with no bounce-back on close
@@ -109,15 +126,7 @@ pub fn style_presence(id: &ElementId, open: bool, key: MotionKey, timed: TimedSp
     if cx.theme().style.is_expressive() {
         presence(id, open, key, window, cx)
     } else {
-        timed_presence(id, open, timed.enter_ms, timed.exit_ms, window, cx).map(|t| {
-            if t.entering {
-                timed.enter_curve.apply(t.value)
-            } else if timed.flip_exit {
-                timed.exit_curve.apply_flipped(t.value)
-            } else {
-                timed.exit_curve.apply(t.value)
-            }
-        })
+        timed_presence(id, open, timed.enter_ms, timed.exit_ms, window, cx).map(|t| eval_timed(timed, t))
     }
 }
 
@@ -180,14 +189,74 @@ pub fn inline_presence(id: &ElementId, open: bool, key: MotionKey, timed: TimedS
         if moving {
             window.request_animation_frame();
         }
-        timeline.map(|t| {
-            if t.entering {
-                timed.enter_curve.apply(t.value)
-            } else if timed.flip_exit {
-                timed.exit_curve.apply_flipped(t.value)
-            } else {
-                timed.exit_curve.apply(t.value)
+        timeline.map(|t| eval_timed(timed, t))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::*;
+    use crate::core::motion::curve;
+    use crate::shared::tween::TimedValue;
+
+    #[test]
+    fn asymmetric_enter_decelerates_and_exit_accelerates() {
+        // Tooltip-style spec: fast start on enter (EASE_OUT), slow start / fast finish on exit (EASE_IN)
+        let spec = TimedSpec::asymmetric(150.0, 75.0, curve::EASE_OUT, curve::EASE_IN);
+
+        // Entering: value runs 0 -> 1; first quarter covers more than last quarter
+        let enter_q1 = eval_timed(spec, Timeline { value: 0.25, entering: true });
+        let enter_q3 = eval_timed(spec, Timeline { value: 0.75, entering: true });
+        assert!(enter_q1 > 0.25, "enter should start fast, got {enter_q1}");
+        assert!(enter_q1 > 1.0 - enter_q3, "enter should decelerate: q1={enter_q1}, q4={}", 1.0 - enter_q3);
+
+        // Exiting: value runs 1 -> 0; first quarter (1.0 -> 0.75) drops less than last quarter (0.25 -> 0.0)
+        let exit_after_q1 = eval_timed(spec, Timeline { value: 0.75, entering: false });
+        let exit_after_q3 = eval_timed(spec, Timeline { value: 0.25, entering: false });
+        let first_quarter_drop = 1.0 - exit_after_q1;
+        let last_quarter_drop = exit_after_q3;
+        assert!(
+            first_quarter_drop < 0.25 && first_quarter_drop < last_quarter_drop,
+            "exit should start slow and accelerate: first_drop={first_quarter_drop}, last_drop={last_quarter_drop}"
+        );
+    }
+
+    #[test]
+    fn symmetric_flipped_exit_reverses_enter_curve() {
+        let spec = TimedSpec::symmetric(200.0, curve::LEGACY_DECELERATE);
+        // Entering decelerates (fast start); flipped exit accelerates (slow start, fast finish)
+        let exit_after_q1 = eval_timed(spec, Timeline { value: 0.75, entering: false });
+        let exit_after_q3 = eval_timed(spec, Timeline { value: 0.25, entering: false });
+        assert!(1.0 - exit_after_q1 < exit_after_q3);
+    }
+
+    #[test]
+    fn eval_timed_matches_timed_value_for_both_modes() {
+        let specs = [
+            TimedSpec::asymmetric(200.0, 100.0, curve::LEGACY_DECELERATE, curve::LEGACY_ACCELERATE),
+            TimedSpec::asymmetric(150.0, 75.0, curve::EASE_OUT, curve::EASE_IN),
+            TimedSpec::symmetric(200.0, curve::LEGACY_DECELERATE),
+        ];
+        for spec in specs {
+            let t0 = Instant::now();
+            // Enter 0 -> 1
+            for pct in [0.0f32, 0.25, 0.5, 0.75, 1.0] {
+                let mut tv = TimedValue::at(0.0);
+                tv.advance(1.0, spec, t0, false);
+                tv.advance(1.0, spec, t0 + Duration::from_secs_f32(spec.enter_ms * pct / 1000.0), false);
+                let got = eval_timed(spec, Timeline { value: pct, entering: true });
+                assert!((got - tv.value()).abs() < 1e-4, "enter mismatch at {pct}: eval={got}, tv={}", tv.value());
             }
-        })
+            // Exit 1 -> 0 (elapsed exit fraction u = 1 - value)
+            for u in [0.0f32, 0.25, 0.5, 0.75, 1.0] {
+                let mut tv = TimedValue::at(1.0);
+                tv.advance(0.0, spec, t0, false);
+                tv.advance(0.0, spec, t0 + Duration::from_secs_f32(spec.exit_ms * u / 1000.0), false);
+                let got = eval_timed(spec, Timeline { value: 1.0 - u, entering: false });
+                assert!((got - tv.value()).abs() < 1e-4, "exit mismatch at u={u}: eval={got}, tv={}", tv.value());
+            }
+        }
     }
 }

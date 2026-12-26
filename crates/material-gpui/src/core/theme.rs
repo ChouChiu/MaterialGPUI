@@ -10,8 +10,11 @@ use super::typography::Typography;
 /// Light, dark, or follow the window appearance
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ThemeMode {
+    /// Always use the light color scheme
     Light,
+    /// Always use the dark color scheme
     Dark,
+    /// Follow the operating system and window appearance
     #[default]
     System,
 }
@@ -22,7 +25,10 @@ pub enum SeedSource {
     /// A fixed `0xRRGGBB` seed
     Manual(u32),
     /// The operating system accent color, falling back to the given seed when unavailable
-    System { fallback: u32 },
+    System {
+        /// `0xRRGGBB` seed used when the platform does not report an accent color
+        fallback: u32,
+    },
 }
 
 impl Default for SeedSource {
@@ -31,17 +37,23 @@ impl Default for SeedSource {
     }
 }
 
+/// Active Material Design theme stored as a GPUI global
 #[derive(Debug, Clone)]
 pub struct Theme {
+    /// Active Material design style (`Md3` baseline or `M3e` expressive)
     pub style: DesignStyle,
+    /// Light, dark, or system-following brightness mode
     pub mode: ThemeMode,
+    /// Whether the seed color is fixed or tracks the platform accent
     pub seed: SeedSource,
     /// Color spec revision, `None` follows the design style (see [`ColorSpec::for_style`])
     pub spec: Option<ColorSpec>,
     /// Inputs of the current scheme, `config.seed`, `config.dark` and `config.spec` are resolved
     /// from `seed`, `mode` and `spec`; edit `config.variant` and `config.contrast` in place
     pub config: ColorConfig,
+    /// Resolved semantic color roles and tonal palettes
     pub colors: ColorScheme,
+    /// Active font families for brand and plain type roles
     pub typography: Typography,
     /// Last accent color reported by the platform, if any
     system_accent: Option<u32>,
@@ -74,14 +86,17 @@ impl Default for Theme {
 }
 
 impl Theme {
+    /// Read the global [`Theme`] installed by [`crate::init`]
     pub fn global(cx: &App) -> &Self {
         cx.global::<Self>()
     }
 
+    /// Last accent color reported by the operating system as `0xRRGGBB`, if any
     pub fn system_accent(&self) -> Option<u32> {
         self.system_accent
     }
 
+    /// Look up the resolved [`Hsla`] for a semantic [`ColorRole`]
     pub fn color(&self, role: ColorRole) -> Hsla {
         self.colors[role]
     }
@@ -125,12 +140,14 @@ impl Theme {
     }
 }
 
+/// Whether a GPUI [`WindowAppearance`] represents a dark appearance
 pub fn is_dark(appearance: WindowAppearance) -> bool {
     matches!(appearance, WindowAppearance::Dark | WindowAppearance::VibrantDark)
 }
 
 /// Shorthand for reading the theme from any context that derefs to [`App`]
 pub trait ActiveTheme {
+    /// Borrow the active global [`Theme`]
     fn theme(&self) -> &Theme;
 }
 

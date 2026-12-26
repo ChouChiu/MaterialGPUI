@@ -1,6 +1,16 @@
 //! Expressive shape library and shape morphing
 //!
-//! Spec: <https://m3.material.io/styles/shape/shape-morph>
+//! Specs:
+//! - <https://m3.material.io/styles/shape/overview-principles>
+//! - <https://m3.material.io/styles/shape/shape-morph>
+//!
+//! ## Scope
+//!
+//! The full M3 Expressive shape library defines 35 shapes in Compose `MaterialShapes`. This module
+//! intentionally exposes the 8-shape subset currently used by components (specifically the morphing
+//! sequence of [`crate::features::loading_indicator::LoadingIndicator`] — or [`MaterialShape::ALL`]
+//! for general decorative/avatar reuse). Additional Compose `MaterialShapes` presets can be added
+//! here on demand without changing existing variants.
 //!
 //! Vertex and rounding data are taken from Compose `MaterialShapes` (androidx@1608250). Shapes are
 //! rebuilt as rounded polygons with circular fillets, then described by their radius at fixed
@@ -22,20 +32,29 @@ struct Vertex {
     r: f32,
 }
 
-/// Shapes from the M3 Expressive shape set that the components use
+/// The 8-shape subset of the 35-shape M3 Expressive `MaterialShapes` library used by components
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MaterialShape {
+    /// Unit circle
     Circle,
+    /// Circle scaled to 64% height and rotated -45 degrees
     Oval,
+    /// Rounded capsule
     Pill,
+    /// Softly rounded five-sided polygon
     Pentagon,
+    /// Eight-pointed rounded star
     Sunny,
+    /// Four-lobed rounded scallop
     Cookie4Sided,
+    /// Nine-lobed rounded scallop
     Cookie9Sided,
+    /// Ten-pointed soft starburst
     SoftBurst,
 }
 
 impl MaterialShape {
+    /// All 8 shapes currently exposed by this module
     pub const ALL: [Self; 8] =
         [Self::Circle, Self::Oval, Self::Pill, Self::Pentagon, Self::Sunny, Self::Cookie4Sided, Self::Cookie9Sided, Self::SoftBurst];
 

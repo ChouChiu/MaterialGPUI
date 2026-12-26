@@ -1,7 +1,61 @@
-//! Material Design components for GPUI
+//! Material Design 3 and M3 Expressive components for GPUI, with dynamic color
 //!
-//! Call [`init`] once at startup, then build UI from [`features`]. The theme lives in
-//! [`core::theme::Theme`] and can be changed at runtime with [`core::theme::Theme::update`]
+//! ## Quick start
+//!
+//! Call [`init`] once at application startup, install [`follow_window`] inside each window's root
+//! view so light/dark appearance and system accent changes stay in sync, and wrap the window's
+//! root element in [`focus_navigation`] (with a tracked focus handle) for Tab traversal:
+//!
+//! ```no_run
+//! use gpui::{App, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render, Styled, Window, div};
+//! use material_gpui::prelude::*;
+//!
+//! struct Root {
+//!     focus: FocusHandle,
+//! }
+//!
+//! impl Root {
+//!     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+//!         material_gpui::follow_window(window, cx);
+//!         let focus = cx.focus_handle();
+//!         focus.focus(window, cx);
+//!         Self { focus }
+//!     }
+//! }
+//!
+//! impl Render for Root {
+//!     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+//!         let bg = cx.theme().color(ColorRole::Surface);
+//!         material_gpui::focus_navigation(div().track_focus(&self.focus).size_full().bg(bg))
+//!             .child(Button::filled("hello", "Hello Material"))
+//!     }
+//! }
+//!
+//! fn setup(cx: &mut App) {
+//!     material_gpui::init(cx);
+//!     // Optional runtime overrides:
+//!     Theme::update(cx, |t| t.style = DesignStyle::M3e);
+//!     material_gpui::set_reduce_motion_preference(cx, None);
+//! }
+//! ```
+//!
+//! ## Crate layout
+//!
+//! - [`core`]: design tokens (`core::tokens`), dynamic color (`core::color`), typography
+//!   (`core::typography`), spacing scale (`core::spacing`), motion springs and curves
+//!   (`core::motion`), design styles (`core::style`), and the global [`core::theme::Theme`]
+//! - [`platform`]: operating-system accent color and reduced-motion watchers (Linux, Windows, macOS)
+//! - [`shared`]: cross-component primitives (interaction surfaces, ripples, elevation shadows,
+//!   overlays, presence transitions, icons, text input, and expressive shape morphing)
+//! - [`features`]: Material Design component families, each re-exported from its own submodule
+//!
+//! ## Cargo features
+//!
+//! Both features are enabled by default:
+//! - `embed-fonts`: bundles static Roboto Flex instances (about 290 KB) instead of relying on
+//!   system fonts
+//! - `embed-icons`: bundles Material Symbols Outlined (outlined and filled, about 2.8 MB) and
+//!   enables icon outline shaping via HarfRust and Skrifa
 
 pub mod core;
 pub mod features;
@@ -12,16 +66,31 @@ use gpui::{App, Context, InteractiveElement, KeyBinding, Window, actions};
 
 use crate::core::theme::{Theme, is_dark};
 
-/// Common imports for apps using this crate
+/// Common theme, token, and button imports for applications using this crate
+///
+/// Includes the core theming types ([`Theme`], [`core::theme::ActiveTheme`],
+/// [`core::style::DesignStyle`], [`core::color::ColorConfig`], [`core::tokens::ColorRole`],
+/// [`core::tokens::ShapeKey`], [`core::tokens::TypeRole`]), the lifecycle helpers ([`init`],
+/// [`follow_window`], [`focus_navigation`]), and [`features::button::Button`] types. Import other
+/// component families directly from [`features`] (for example `material_gpui::features::dialog::Dialog`)
 pub mod prelude {
     pub use crate::core::color::{ColorConfig, ColorScheme, ColorSpec, Contrast, PaletteRole, SchemeVariant};
     pub use crate::core::style::DesignStyle;
     pub use crate::core::theme::{ActiveTheme, SeedSource, Theme, ThemeMode};
     pub use crate::core::tokens::{ColorRole, ShapeKey, TypeRole};
     pub use crate::features::button::{Button, ButtonShape, ButtonSize, ButtonVariant};
+    pub use crate::{focus_navigation, follow_window, init};
 }
 
-actions!(material, [FocusNext, FocusPrevious]);
+actions!(
+    material,
+    [
+        /// Move keyboard focus to the next tab stop in the window
+        FocusNext,
+        /// Move keyboard focus to the previous tab stop in the window
+        FocusPrevious,
+    ]
+);
 
 /// Bind Tab and Shift+Tab to keyboard focus navigation, see [`focus_navigation`]
 pub fn bind_focus_keys(cx: &mut App) {
