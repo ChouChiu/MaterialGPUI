@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["crates/material-gpui", "crates/gallery", "xtask"]
+default-members = ["crates/material-gpui", "crates/gallery"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "Apache-2.0"
+repository = "https://github.com/ChouChiu/MaterialGPUI"
+rust-version = "1.100"
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.dev]
+opt-level = 1

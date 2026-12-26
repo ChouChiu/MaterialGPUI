@@ -1,0 +1,6 @@
+# Fonts and their license texts are kept byte for byte as built or downloaded, see xtask/fonts.lock
+crates/material-gpui/assets/fonts/** -text
+*.ttf binary
+# Gallery images are kept byte for byte as built, see xtask/art.lock
+crates/gallery/assets/art/** -text
+*.webp binary

@@ -1,0 +1,106 @@
+# Gallery images: pinned public domain and CC0 sources and the images built from them
+#
+# source <name> <sha256> <url>: downloaded and verified by `cargo xtask art build`
+# credit <name> <license> <page> <text>: written to crates/gallery/assets/art/CREDITS.md
+# output <file> <sha256>: files in crates/gallery/assets/art, rewritten by `build` and
+# verified offline by `cargo xtask art check`
+#
+# Photos are CC0 files on Wikimedia Commons (pre-2017 Unsplash uploads and the photographers'
+# own CC0 releases), album covers are public domain artworks the Art Institute of Chicago
+# releases under CC0. Commons and IIIF render the pinned sizes on demand; if a render changes
+# upstream, `build` stops on the sha256 and the committed outputs stay valid
+pillow 13.0.0
+source memory-kyoto ecd26a29005ff5fe15ee30a95e8044d6828e6d4d05aa21af8bdc6fd9c588b972 https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Pink-blossom-kyoto_%28Unsplash%29.jpg/960px-Pink-blossom-kyoto_%28Unsplash%29.jpg
+credit memory-kyoto CC0 https://commons.wikimedia.org/?curid=61851956 Pink-blossom-kyoto (Unsplash), by Sidney Chiang ccsidney, Wikimedia Commons
+source memory-coast 9da351f65925e1cf1f0a9f0cfa01e48042e88cc1657d4e1d0863be51e2cdf34b https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/Old_Coast_Road%2C_Big_Sur_CA_Aug_2019.jpg/960px-Old_Coast_Road%2C_Big_Sur_CA_Aug_2019.jpg
+credit memory-coast CC0 https://commons.wikimedia.org/?curid=81592690 Old Coast Road, Big Sur CA Aug 2019, by Thomson200, Wikimedia Commons
+source memory-mountain 38cc92a2a2547c17078d39a6ba6c31660a538390a80511ad636750bb7d2dbd08 https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Kirkjufell_mountain_%28Unsplash%29.jpg/960px-Kirkjufell_mountain_%28Unsplash%29.jpg
+credit memory-mountain CC0 https://commons.wikimedia.org/?curid=61894908 Kirkjufell mountain (Unsplash), by Ivars Krutainis krutainis, Wikimedia Commons
+source memory-city 595cfd4dbb834b3f5d2904a0c5cffa75c32461603cf8bb6b06534a5932ab0bbe https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/City_Lights_at_Night_%28Unsplash_-uzgaA9LfNw%29.jpg/960px-City_Lights_at_Night_%28Unsplash_-uzgaA9LfNw%29.jpg
+credit memory-city CC0 https://commons.wikimedia.org/?curid=62203765 City Lights at Night (Unsplash -uzgaA9LfNw), by Alex wong killerfvith, Wikimedia Commons
+source memory-forest 9819f2e7aabb84b45aa3d9defbdaa75d328e97881109fce7812ea4ea928bb5bb https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Remote_forest_path_%28Unsplash%29.jpg/960px-Remote_forest_path_%28Unsplash%29.jpg
+credit memory-forest CC0 https://commons.wikimedia.org/?curid=61886548 Remote forest path (Unsplash), by Geran de Klerk geran, Wikimedia Commons
+source memory-snow 635a0dfe3ee87cef05c75acd6ec2eb4d2d8c93c4e5efc9bd5cf579284d598525 https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/City_covered_in_snow_%28Unsplash%29.jpg/960px-City_covered_in_snow_%28Unsplash%29.jpg
+credit memory-snow CC0 https://commons.wikimedia.org/?curid=61900539 City covered in snow (Unsplash), by Ilya Orehov iliched, Wikimedia Commons
+source memory-bridge 6f100dd714309e741b35e1dcffc8d67a872773f2e5c6ae629bdb6a4335e39f16 https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/%28NOT_A%29_Drone_view_of_golden_gate_bridge_%28Unsplash%29.jpg/960px-%28NOT_A%29_Drone_view_of_golden_gate_bridge_%28Unsplash%29.jpg
+credit memory-bridge CC0 https://commons.wikimedia.org/?curid=61712473 (NOT A) Drone view of golden gate bridge (Unsplash), by Chris Leipelt cleipelt, Wikimedia Commons
+source memory-lake 7d174cbf68b57577b22df298dca92af5bc6ac3ad54a23219f2d84c781b7d8d06 https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Lake_Annecy%2C_France_%28Unsplash%29.jpg/960px-Lake_Annecy%2C_France_%28Unsplash%29.jpg
+credit memory-lake CC0 https://commons.wikimedia.org/?curid=62068021 Lake Annecy, France (Unsplash), by Aurélien - Dare Pixel darepixel, Wikimedia Commons
+source photo-landscape cf6bd70366cf66e40c6bac5aa777fbb5b11bc5663b84c4ac4a9516ec54410a94 https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Meadow_in_the_Icelandic_mountains_%28Unsplash%29.jpg/960px-Meadow_in_the_Icelandic_mountains_%28Unsplash%29.jpg
+credit photo-landscape CC0 https://commons.wikimedia.org/?curid=61893601 Meadow in the Icelandic mountains (Unsplash), by Quinn Nietfeld quinton_nietfeld, Wikimedia Commons
+source photo-pet 5e533e24dde3f86db0569d35788f3b3e6c13ea1acda224962258e1ab4f8959e2 https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Furry_gray_cat_%28Unsplash%29.jpg/960px-Furry_gray_cat_%28Unsplash%29.jpg
+credit photo-pet CC0 https://commons.wikimedia.org/?curid=62176879 Furry gray cat (Unsplash), by Kamonnat Onnom artiistz, Wikimedia Commons
+source photo-flower 7b441c9e305d901a691540bdc66a27f137b3c88a838f44e81c2495e22a818a19 https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Pink_tulips_%28Unsplash%29.jpg/960px-Pink_tulips_%28Unsplash%29.jpg
+credit photo-flower CC0 https://commons.wikimedia.org/?curid=61710933 Pink tulips (Unsplash), by Ludovic Gauthier ludogauthier, Wikimedia Commons
+source photo-food 3a90287179b265564f5ed4ee091887694fca39bb17ae147b590756c2ad0941b8 https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Coffee_and_coffee_cake_%28Unsplash%29.jpg/960px-Coffee_and_coffee_cake_%28Unsplash%29.jpg
+credit photo-food CC0 https://commons.wikimedia.org/?curid=61666290 Coffee and coffee cake (Unsplash), by Stephanie McCabe stephaniemccabe, Wikimedia Commons
+source photo-bike 6e85e54fafffc86f1eba749b63d6916e46c214e11e2a9d6e3ad0dc018663dc32 https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Green_bicycle_%28Unsplash%29.jpg/960px-Green_bicycle_%28Unsplash%29.jpg
+credit photo-bike CC0 https://commons.wikimedia.org/?curid=61735438 Green bicycle (Unsplash), by Simon Mumenthaler mumenthalers, Wikimedia Commons
+source photo-sailing b87ad77dec32e6260748bef0cff657e6820be9e5b7169799365baee86ce3fecc https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Sunset_with_sail_boat_on_water_%28Unsplash%29.jpg/960px-Sunset_with_sail_boat_on_water_%28Unsplash%29.jpg
+credit photo-sailing CC0 https://commons.wikimedia.org/?curid=62064405 Sunset with sail boat on water (Unsplash), by Lance Asper lance_asper, Wikimedia Commons
+source photo-park d65c5e7f529ac1891f5c8075194993a0f5424194aa74342d9c2eadffa01f107a https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Blossom-ueno-park_%28Unsplash%29.jpg/960px-Blossom-ueno-park_%28Unsplash%29.jpg
+credit photo-park CC0 https://commons.wikimedia.org/?curid=61810461 Blossom-ueno-park (Unsplash), by Don Kawahigashi dkawahig, Wikimedia Commons
+source photo-sunset 9c0f77ce861974120023e450edcf110004d55ad38bee8c3d599bb5a5d15fd993 https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Joyful_sunset._%28Unsplash%29.jpg/960px-Joyful_sunset._%28Unsplash%29.jpg
+credit photo-sunset CC0 https://commons.wikimedia.org/?curid=61850211 Joyful sunset. (Unsplash), by Austin Schmid schmidy, Wikimedia Commons
+source photo-night 0ff0804754c1542f80777c8932aa35a4276b74dc26d85a47a5ee81b2ab87d3e5 https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Petunia_and_the_city_night_lights_%28Unsplash%29.jpg/960px-Petunia_and_the_city_night_lights_%28Unsplash%29.jpg
+credit photo-night CC0 https://commons.wikimedia.org/?curid=61718249 Petunia and the city night lights (Unsplash), by Matthew Henry matthewhenry, Wikimedia Commons
+source photo-hiking 8cac8f427aceaf086b3be3c9742a7de64bdb59c6adc26a01a77be27c73200370 https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Adventurous_Mountain_Hikes_%28Unsplash%29.jpg/960px-Adventurous_Mountain_Hikes_%28Unsplash%29.jpg
+credit photo-hiking CC0 https://commons.wikimedia.org/?curid=62198893 Adventurous Mountain Hikes (Unsplash), by Galen Crout galen_crout, Wikimedia Commons
+source photo-cake 25730b71f5e2f1ffd66dc97c58bccbe8141b64702e28613c9046e9b6e985b991 https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Colorful_Cake_%28Unsplash%29.jpg/960px-Colorful_Cake_%28Unsplash%29.jpg
+credit photo-cake CC0 https://commons.wikimedia.org/?curid=58861671 Colorful Cake (Unsplash), by Annie Spratt anniespratt, Wikimedia Commons
+source photo-music fbdbb397ffaae44d0fd3d5b64f0e90a26fd54881bcbd0ce00ce2d49261eecc13 https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Red_pick_and_brown_guitar_%28Unsplash%29.jpg/960px-Red_pick_and_brown_guitar_%28Unsplash%29.jpg
+credit photo-music CC0 https://commons.wikimedia.org/?curid=61692305 Red pick and brown guitar (Unsplash), by freestocks.org freestocks, Wikimedia Commons
+source photo-fox bf9ca0d9f1a4e1aea9a7474c1fac00c7a73badfe4fe0a429afcedb33636b51b1 https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/2_Arctic_Foxes%2C_in_blue_and_white_morphs%2C_central_Iceland_%28Unsplash%29.jpg/960px-2_Arctic_Foxes%2C_in_blue_and_white_morphs%2C_central_Iceland_%28Unsplash%29.jpg
+credit photo-fox CC0 https://commons.wikimedia.org/?curid=62208966 2 Arctic Foxes, in blue and white morphs, central Iceland (Unsplash), by Jonatan Pie r3dmax, Wikimedia Commons
+source photo-glacier dc10153eca5602e5af7591af55ab1804e423fb3fc2454ffce1fd1c892b02b4af https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Alpine_glacier_%28Unsplash%29.jpg/960px-Alpine_glacier_%28Unsplash%29.jpg
+credit photo-glacier CC0 https://commons.wikimedia.org/?curid=61896397 Alpine glacier (Unsplash), by Karsten Würth (@inf1783) inf1783, Wikimedia Commons
+source photo-autumn 5f3cb0d9ba7b4a1a34ec277a8c700007bd8bde7521e9122b6de2b947ddcd9d86 https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Autumn_carpathians_%28Unsplash%29.jpg/960px-Autumn_carpathians_%28Unsplash%29.jpg
+credit photo-autumn CC0 https://commons.wikimedia.org/?curid=61775248 Autumn carpathians (Unsplash), by Alexey Okhrimenko alexeyok, Wikimedia Commons
+source photo-ocean 30e69ecf775874c9e8a12882b12fd42d9ceced80d1367a5d751715eec6b9d8c3 https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Ocean_and_beach_shore_%28Unsplash%29.jpg/960px-Ocean_and_beach_shore_%28Unsplash%29.jpg
+credit photo-ocean CC0 https://commons.wikimedia.org/?curid=62164942 Ocean and beach shore (Unsplash), by David Marcu davidmarcu, Wikimedia Commons
+source cover-1 cfeaca6a85486dca52f9adb9a2aed62927c631628bddf017c13f5c087e8c6223 https://upload.wikimedia.org/wikipedia/commons/9/98/Vassily_Kandinsky%2C_1913_-_Color_Study%2C_Squares_with_Concentric_Circles.jpg
+credit cover-1 Public domain https://commons.wikimedia.org/?curid=37614832 Wassily Kandinsky, Color Study: Squares with Concentric Circles, 1913, Wikimedia Commons
+source cover-2 d9fb311387fc293a5bd03230b6fed51eb9a783784167327aebbfce1204cb547c https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Claude_Monet%2C_Impression%2C_soleil_levant.jpg/960px-Claude_Monet%2C_Impression%2C_soleil_levant.jpg
+credit cover-2 Public domain https://commons.wikimedia.org/?curid=5504881 Claude Monet, Impression, Sunrise, 1872, Wikimedia Commons
+source cover-3 687f101e3187656a15160baa5f2dcc6009926e44c09ba5245db60dfe66e969a9 https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Great_Wave_off_Kanagawa2.jpg/960px-Great_Wave_off_Kanagawa2.jpg
+credit cover-3 Public domain https://commons.wikimedia.org/?curid=5576388 Katsushika Hokusai, The Great Wave off Kanagawa, c. 1831, Wikimedia Commons
+source cover-4 4677daa941d97357b8ce19ceeca874a4f4efd22a5bd19128d11dfd84025b7daf https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Claude_Monet_-_Water_Lilies_-_1906%2C_Ryerson.jpg/960px-Claude_Monet_-_Water_Lilies_-_1906%2C_Ryerson.jpg
+credit cover-4 Public domain https://commons.wikimedia.org/?curid=1929792 Claude Monet, Water Lilies, 1906, Wikimedia Commons
+source cover-5 23fdb4249774ce676b0f9b152abb513e7f361593484ca9ccfeed38d5045d735c https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Odilon_Redon_-_Vase_of_Flowers_-_Google_Art_Project.jpg/960px-Odilon_Redon_-_Vase_of_Flowers_-_Google_Art_Project.jpg
+credit cover-5 Public domain https://commons.wikimedia.org/?curid=29802116 Odilon Redon, Vase of Flowers, c. 1905, Wikimedia Commons
+source cover-6 e564aed3c0a51a478c8745e0ce97e8e0fbb75a89462e89d7f7c0e1a676093d77 https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Vincent_van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg/960px-Vincent_van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg
+credit cover-6 Public domain https://commons.wikimedia.org/?curid=21856227 Vincent van Gogh, The Starry Night, 1889, Wikimedia Commons
+source cover-7 9bdc5f33058e36327877f3e776037c94f19e42bb542945da780a460f80ab2954 https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/A_Sunday_on_La_Grande_Jatte%2C_Georges_Seurat%2C_1884.jpg/960px-A_Sunday_on_La_Grande_Jatte%2C_Georges_Seurat%2C_1884.jpg
+credit cover-7 Public domain https://commons.wikimedia.org/?curid=11500785 Georges Seurat, A Sunday on La Grande Jatte, 1884, Wikimedia Commons
+output CREDITS.md ca2f21b544cd57923ad2ab9188bdace17347d10e0babecd3dc0dcff591a2d2a0
+output cover-1.webp 3bbc9e8097991c08f03bdeb61c00968af6cc9960efae7c877193f62027b8d401
+output cover-2.webp a6fc31f3308b287b322a4d21de0ea13e8501d77979921e17ac8d71507135122c
+output cover-3.webp 48454b07827e53760ac3a97f52b5fbdbfcc09b99eeab943ada848388718d3eda
+output cover-4.webp 29aea7cfc00fefa18454944fe9640310d0b259b4c39c780b83e49310ca6bf47d
+output cover-5.webp 0a3dd3471272f8c4f8baadc468c2d30a9052a0d568d75683570aee6bc5d8ffd8
+output cover-6.webp f4c4aad28cdd4b7d47776fda5c05f05da4e9eae72bdc94a8735b6e027695b3cd
+output cover-7.webp e97379a8aac65149a87baab47880240b9f6e41ed679b740fe3f9928dae698ce1
+output memory-bridge.webp 9187885b54932f6daec1405e2b55226806956478cfa25d4e144f68d8365660f4
+output memory-city.webp 14744a41b05b1d94011c45c25047d7280a79fe8c20ad8bfa0d1a753568ca592f
+output memory-coast.webp 35e9d155d9331d3da738b3b38f715d447e2a0c131a05f44e9c3949b601522c02
+output memory-forest.webp 02bf7d956f3a68e8d40f96d94ce867c0fdd8e21dd1ad0cb47c2bf60ca806e41d
+output memory-kyoto.webp 229b98b4590c098ff619744974281515924148e0ce16761b535f849053a3b9a4
+output memory-lake.webp 333dde0bc78f6464de2a430768e4a1905350a23e2354233a04099445c71cfc4d
+output memory-mountain.webp 56ce64a77ef8737cbdd84111362e558851409ba3f3d67c8f5901cafd4a0c1c94
+output memory-snow.webp 7ffdf2ca714b5d967fff760e180e060db0507bc5069a09c555cd3bb0fb089279
+output photo-autumn.webp 858d8b917c0f73ea87bc7b3bb7ca0998fd6c25f50d8b8895a3447eedb71c1689
+output photo-bike.webp bb67ed3e731e74cca50bfb757bb4c428f89d26def12471b76de5096ae493753f
+output photo-cake.webp ca3f8b7fcfd6359295c57c9b6589f078d4884dcb3076df252d9b04781225ab8e
+output photo-flower.webp 291c19b7097f7ccab35a440f18698b2509896d00fc03d7ad9c84e56c0dccf2be
+output photo-food.webp 78e4dab3d37cd9dbb9afb4c876ed71bede5fb19a20303408cc7c0ef9cc81367a
+output photo-fox.webp e7ef82e2f33bf064a9e6ecd22c27fe15234c9b7afdddabdb0087ee8a45293257
+output photo-glacier.webp 7546788b481739877a76efeddaee9647451b8abc39f654384b862d644f40a255
+output photo-hiking.webp ed3592dbf284c21ee20e7762d1463f7bc94453ccf13de3c0a4dc91a51c49fc63
+output photo-landscape.webp 33430a8f5e7769abc1dee69aaf2722cc48efb246497fc29198c7931bc6db7d77
+output photo-music.webp b022aec1f2712debdb6a99d7ddee1a01e6b22f9d7253b9f8ca0911ac789e660d
+output photo-night.webp 1c695dbc16c153e7173d463e248e33ae5c2732a93f2721cd03e979f5b525bd2a
+output photo-ocean.webp 432614bf45be36b8c0cfc7498eb7f90fd7587b81aeaf79ab7d67b5b03ff52c72
+output photo-park.webp 9c244582002c481c288d0abe6aaace0ad5f9b84a033f511b8cc3e32bc1b48019
+output photo-pet.webp be1b2bd7f8f82245d5384feec053ccbc681666aa6714ed56d022539d046c7858
+output photo-sailing.webp d8016a9a3852f2cce7d87fef89aa092c145cff34e78fa57a0850da9a43dc6040
+output photo-sunset.webp 00695c7a655df474863507a0d8562a7b5bcb9d877afee5c3d6b797c85b48ede4

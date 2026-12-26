@@ -1,0 +1,15 @@
+# Embedded fonts: pinned upstream sources and the static instances built from them
+#
+# source <name> <sha256> <url>: downloaded and verified by `cargo xtask fonts build`
+# output <file> <sha256>: files in crates/material-gpui/assets/fonts, rewritten by `build`
+# and verified offline by `cargo xtask fonts check`
+fonttools 4.68.0
+source symbols f7837ba8573d9a7a74931618ced8307bc81f96d49af296bf6c8052c772ed5282 https://raw.githubusercontent.com/google/material-design-icons/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/variablefont/MaterialSymbolsOutlined%5BFILL,GRAD,opsz,wght%5D.ttf
+source symbols-license 58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd https://raw.githubusercontent.com/google/material-design-icons/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/LICENSE
+source roboto-flex 9b523f7d82593df0107173849ebb8c817471a1df4b4fb2c3cbf40cfd810c8281 https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/robotoflex/RobotoFlex%5BGRAD,XOPQ,XTRA,YOPQ,YTAS,YTDE,YTFI,YTLC,YTUC,opsz,slnt,wdth,wght%5D.ttf
+source roboto-flex-license 9cbaed04b20c853f99840efe5dc96956f6f6120ed83a0ade35f9281a2b63e5d0 https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/robotoflex/OFL.txt
+output MaterialSymbolsOutlined.ttf c13309c07e3cc3b731671a37c47bd91922451f8980db698e40378456f856358b
+output MaterialSymbolsOutlinedFilled.ttf 92eed3e6e74e798198324190809dbcc989d6135f19cc78c12c996aae6eb78771
+output RobotoFlex-Bold.ttf 3cd6c3a86bf03b42d9615cf4dab0d081dd8700d2f8fa5ae03121845e2b486371
+output RobotoFlex-Medium.ttf fecdcce0b5d5cc1d7fc42191ca05e8ef717059542e5435fc93c4ae494a7cf512
+output RobotoFlex-Regular.ttf 3b4614f841d2e4558dd2b42ef2b0965a21ce1b09721ba7abb4af4b2475ec0f56

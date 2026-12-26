@@ -1,0 +1,44 @@
+[package]
+name = "material-gpui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+description = "Material Design 3 and M3 Expressive components for GPUI, with dynamic color"
+keywords = ["gpui", "material-design", "ui", "components", "gui"]
+categories = ["gui"]
+
+[dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+futures-util = "0.3.34"
+gpui = "=0.3.0"
+harfrust = { version = "0.16.2", optional = true }
+log = "0.4.35"
+material-colors = "0.5.0"
+skrifa = { version = "0.50.0", optional = true }
+unicode-segmentation = "1.14.0"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.14.3", default-features = false, features = ["settings", "async-io"] }
+async-channel = "2.5.0"
+notify = { version = "9.0.1", default-features = false }
+
+[target."cfg(windows)".dependencies]
+futures-channel = "0.3.34"
+windows = { version = "0.101.0", features = ["UI", "UI_ViewManagement", "Foundation"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+
+[features]
+default = ["embed-fonts", "embed-icons"]
+# Bundle Roboto Flex (about 290 KB) instead of relying on an installed copy or the system UI font
+embed-fonts = []
+# Bundle Material Symbols Outlined, outlined and filled (about 2.8 MB), instead of an installed copy
+embed-icons = ["dep:harfrust", "dep:skrifa"]
+
+[dev-dependencies]
+gpui = { version = "=0.3.0", features = ["test-support"] }

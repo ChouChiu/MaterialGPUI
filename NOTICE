@@ -1,0 +1,23 @@
+material-gpui
+Copyright 2026 ChouChiu
+
+This product includes design token sources from the Android Open Source Project
+(androidx/androidx, compose/material3 tokens), translated into
+crates/material-gpui/src/core/tokens/generated.rs from the commit pinned in
+xtask/tokens.lock
+Copyright The Android Open Source Project, licensed under the Apache License 2.0
+
+This product bundles Material Symbols Outlined (google/material-design-icons),
+as static instances in crates/material-gpui/assets/fonts
+Copyright Google LLC, licensed under the Apache License 2.0, see
+crates/material-gpui/assets/fonts/MaterialSymbols-LICENSE.txt
+
+This product bundles Roboto Flex (google/fonts, ofl/robotoflex), as static
+instances in crates/material-gpui/assets/fonts
+Copyright 2017 The Roboto Flex Project Authors, licensed under the SIL Open Font
+License 1.1, see crates/material-gpui/assets/fonts/RobotoFlex-OFL.txt
+
+The gallery app embeds photographs from Wikimedia Commons released under CC0 and
+public domain artworks from the Art Institute of Chicago released under CC0, as
+WebP images in crates/gallery/assets/art built from the sources pinned in
+xtask/art.lock, credited in crates/gallery/assets/art/CREDITS.md
