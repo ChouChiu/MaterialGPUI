@@ -151,23 +151,37 @@ pub fn colors(theme: &Theme, variant: ButtonVariant, selected: Option<bool>, dis
         },
     };
     if disabled {
-        let (container_opacity, content_role, content_opacity) = match variant {
-            ButtonVariant::Filled => {
-                (filled::DISABLED_CONTAINER_OPACITY, filled::DISABLED_LABEL_TEXT_COLOR, filled::DISABLED_LABEL_TEXT_OPACITY)
+        let (container_role, container_opacity, content_role, content_opacity) = match variant {
+            ButtonVariant::Filled => (
+                filled::DISABLED_CONTAINER_COLOR,
+                filled::DISABLED_CONTAINER_OPACITY,
+                filled::DISABLED_LABEL_TEXT_COLOR,
+                filled::DISABLED_LABEL_TEXT_OPACITY,
+            ),
+            ButtonVariant::Tonal => (
+                tonal::DISABLED_CONTAINER_COLOR,
+                tonal::DISABLED_CONTAINER_OPACITY,
+                tonal::DISABLED_LABEL_TEXT_COLOR,
+                tonal::DISABLED_LABEL_TEXT_OPACITY,
+            ),
+            ButtonVariant::Elevated => (
+                elevated::DISABLED_CONTAINER_COLOR,
+                elevated::DISABLED_CONTAINER_OPACITY,
+                elevated::DISABLED_LABEL_TEXT_COLOR,
+                elevated::DISABLED_LABEL_TEXT_OPACITY,
+            ),
+            ButtonVariant::Outlined => (
+                outlined::SELECTED_DISABLED_CONTAINER_COLOR,
+                outlined::DISABLED_CONTAINER_OPACITY,
+                outlined::DISABLED_LABEL_TEXT_COLOR,
+                outlined::DISABLED_LABEL_TEXT_OPACITY,
+            ),
+            ButtonVariant::Text => {
+                (text::DISABLED_CONTAINER_COLOR, 0.0, text::DISABLED_LABEL_TEXT_COLOR, text::DISABLED_LABEL_TEXT_OPACITY)
             }
-            ButtonVariant::Tonal => {
-                (tonal::DISABLED_CONTAINER_OPACITY, tonal::DISABLED_LABEL_TEXT_COLOR, tonal::DISABLED_LABEL_TEXT_OPACITY)
-            }
-            ButtonVariant::Elevated => {
-                (elevated::DISABLED_CONTAINER_OPACITY, elevated::DISABLED_LABEL_TEXT_COLOR, elevated::DISABLED_LABEL_TEXT_OPACITY)
-            }
-            ButtonVariant::Outlined => {
-                (outlined::DISABLED_CONTAINER_OPACITY, outlined::DISABLED_LABEL_TEXT_COLOR, outlined::DISABLED_LABEL_TEXT_OPACITY)
-            }
-            ButtonVariant::Text => (0.0, text::DISABLED_LABEL_TEXT_COLOR, text::DISABLED_LABEL_TEXT_OPACITY),
         };
         let has_container = out.container.a > 0.0;
-        out.container = if has_container { c(filled::DISABLED_CONTAINER_COLOR).opacity(container_opacity) } else { none };
+        out.container = if has_container { c(container_role).opacity(container_opacity) } else { none };
         out.content = c(content_role).opacity(content_opacity);
         out.outline = out.outline.map(|_| c(outlined::DISABLED_OUTLINE_COLOR));
         out.elevation = 0.0;

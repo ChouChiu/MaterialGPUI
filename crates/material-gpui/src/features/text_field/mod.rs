@@ -8,7 +8,9 @@
 //! of a filled field, onto the border of an outlined one, whose outline is stroked with a gap
 //! behind the label. Content sits 16 dp from the sides, 12 dp beside an icon, with 16 dp between
 //! icon and text; supporting text and the counter sit 4 dp below at 16 dp from the sides. The
-//! label moves on the fast spatial spring of the theme's style. Both styles share these tokens
+//! label moves on the fast spatial spring in `M3e` or Flutter's 167 ms timed curve in `Md3`.
+//! Optional [`TextField::clearable`], [`TextField::password_toggle`] and right-click Cut/Copy/Paste
+//! context menu are built in. Both styles share these tokens
 
 mod style;
 
@@ -29,6 +31,7 @@ use crate::shared::geometry::{rect, rounded_rect, stroke_polyline};
 use crate::shared::icon::{Icon, IconName};
 use crate::shared::interaction::{ClickHandler, Surface, child_id, interactive};
 use crate::shared::overlay;
+use crate::shared::presence::style_presence;
 use crate::shared::text::Typeset;
 use crate::shared::text_input::{TextInput, TextInputEvent};
 use crate::shared::tween::DualTrack;
@@ -228,9 +231,16 @@ impl TextField {
     }
 
     pub fn disabled(mut self, disabled: bool, cx: &mut Context<Self>) -> Self {
-        self.disabled = disabled;
-        self.input.update(cx, |i, _| i.set_disabled(disabled));
+        self.set_disabled(disabled, cx);
         self
+    }
+
+    pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
+        if self.disabled != disabled {
+            self.disabled = disabled;
+            self.input.update(cx, |i, _| i.set_disabled(disabled));
+            cx.notify();
+        }
     }
 
     pub fn initial_text(self, text: impl Into<String>, cx: &mut Context<Self>) -> Self {
@@ -531,7 +541,15 @@ impl Render for TextField {
             }
             col_el = col_el.child(row);
         }
+        let ctx_pos_state = window.use_keyed_state(child_id(&self.id, "ctx-pos"), cx, |_, _| None::<Point<Pixels>>);
+        let ctx_open = self.context_menu.is_some() && !self.disabled;
         if let Some(pos) = self.context_menu.filter(|_| !self.disabled) {
+            ctx_pos_state.update(cx, |p, _| *p = Some(pos));
+        }
+        let ctx_focus = overlay::trap_focus(&child_id(&self.id, "ctx-focus"), ctx_open, window, cx);
+        let ctx_timed = TimedSpec::asymmetric(CTX_OPEN_MS, CTX_CLOSE_MS, curve::STANDARD_DECELERATE, curve::STANDARD_ACCELERATE);
+        let ctx_p = style_presence(&child_id(&self.id, "ctx-presence"), ctx_open, MotionKey::FastEffects, ctx_timed, window, cx);
+        if let (Some(p), Some(pos)) = (ctx_p, *ctx_pos_state.read(cx)) {
             let can_copy = has_selection && !is_password;
             let has_clip = cx.read_from_clipboard().and_then(|c| c.text()).is_some_and(|t| !t.is_empty());
             let input_cut = self.input.clone();
@@ -539,50 +557,70 @@ impl Render for TextField {
             let input_paste = self.input.clone();
             let input_all = self.input.clone();
             let ctx_menu = Menu::new(child_id(&self.id, "ctx-menu"))
-                .item(MenuItem::new(child_id(&self.id, "ctx-cut"), "Cut").leading_icon("content_cut").disabled(!can_copy).on_click(
-                    cx.listener(move |this, _, window, cx| {
-                        this.context_menu = None;
-                        input_cut.update(cx, |i, cx| i.cut_selection(window, cx));
-                        cx.notify();
-                    }),
-                ))
-                .item(MenuItem::new(child_id(&self.id, "ctx-copy"), "Copy").leading_icon("content_copy").disabled(!can_copy).on_click(
-                    cx.listener(move |this, _, window, cx| {
-                        this.context_menu = None;
-                        input_copy.update(cx, |i, cx| i.copy_selection(window, cx));
-                        cx.notify();
-                    }),
-                ))
-                .item(MenuItem::new(child_id(&self.id, "ctx-paste"), "Paste").leading_icon("content_paste").disabled(!has_clip).on_click(
-                    cx.listener(move |this, _, window, cx| {
-                        this.context_menu = None;
-                        input_paste.update(cx, |i, cx| i.paste_clipboard(window, cx));
-                        cx.notify();
-                    }),
-                ))
+                .item(
+                    MenuItem::new(child_id(&self.id, "ctx-cut"), "Cut")
+                        .leading_icon("content_cut")
+                        .disabled(!can_copy || !ctx_open)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.context_menu = None;
+                            input_cut.update(cx, |i, cx| i.cut_selection(window, cx));
+                            cx.notify();
+                        })),
+                )
+                .item(
+                    MenuItem::new(child_id(&self.id, "ctx-copy"), "Copy")
+                        .leading_icon("content_copy")
+                        .disabled(!can_copy || !ctx_open)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.context_menu = None;
+                            input_copy.update(cx, |i, cx| i.copy_selection(window, cx));
+                            cx.notify();
+                        })),
+                )
+                .item(
+                    MenuItem::new(child_id(&self.id, "ctx-paste"), "Paste")
+                        .leading_icon("content_paste")
+                        .disabled(!has_clip || !ctx_open)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.context_menu = None;
+                            input_paste.update(cx, |i, cx| i.paste_clipboard(window, cx));
+                            cx.notify();
+                        })),
+                )
                 .divider()
-                .item(MenuItem::new(child_id(&self.id, "ctx-all"), "Select all").leading_icon("select_all").disabled(empty).on_click(
-                    cx.listener(move |this, _, window, cx| {
-                        this.context_menu = None;
-                        input_all.update(cx, |i, cx| i.select_all_text(window, cx));
-                        cx.notify();
-                    }),
-                ));
-            let popup = div()
-                .id(child_id(&self.id, "ctx-popup"))
-                .occlude()
-                .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                .item(
+                    MenuItem::new(child_id(&self.id, "ctx-all"), "Select all")
+                        .leading_icon("select_all")
+                        .disabled(empty || !ctx_open)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.context_menu = None;
+                            input_all.update(cx, |i, cx| i.select_all_text(window, cx));
+                            cx.notify();
+                        })),
+                );
+            let mut popup = div().id(child_id(&self.id, "ctx-popup")).opacity(p.clamp(0.0, 1.0)).child(ctx_menu);
+            if ctx_open {
+                let dismiss: ClickHandler = Rc::new(cx.listener(|this, _: &ClickEvent, _, cx| {
                     this.context_menu = None;
                     cx.notify();
-                }))
-                .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, _, cx| {
-                    if e.keystroke.key == "escape" && !e.keystroke.modifiers.modified() {
+                }));
+                let scope = ctx_focus.clone();
+                popup = overlay::focus_scope(popup.occlude(), &ctx_focus, Some(dismiss))
+                    .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                         this.context_menu = None;
-                        cx.stop_propagation();
                         cx.notify();
-                    }
-                }))
-                .child(ctx_menu);
+                    }))
+                    .on_key_down(move |e: &gpui::KeyDownEvent, w, cx| {
+                        if !e.keystroke.modifiers.modified() {
+                            match e.keystroke.key.as_str() {
+                                "up" => overlay::step_focus(&scope, false, w, cx),
+                                "down" => overlay::step_focus(&scope, true, w, cx),
+                                _ => return,
+                            }
+                            cx.stop_propagation();
+                        }
+                    });
+            }
             col_el = col_el.child(overlay::popup_at(pos, Anchor::TopLeft, popup));
         }
         col_el

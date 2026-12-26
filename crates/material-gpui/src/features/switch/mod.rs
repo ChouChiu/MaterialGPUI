@@ -109,7 +109,14 @@ impl RenderOnce for Switch {
             });
         }
         // Held while dragging even after the pointer leaves the handle's hit area
-        let pressed = !self.disabled && (use_state(&handle_id, window, cx).read(cx).pressed() || handle.read(cx).drag.is_some());
+        let (hovered, focused, state_pressed) = {
+            let st = use_state(&handle_id, window, cx);
+            let st = st.read(cx);
+            (st.hovered(), crate::shared::interaction::shows_focus(&st.focus, window), st.pressed())
+        };
+        let pressed = !self.disabled && (state_pressed || handle.read(cx).drag.is_some());
+        let hovered = !self.disabled && hovered;
+        let focused = !self.disabled && focused;
         // While dragged, colors, handle size and icon show the side the handle is on
         let shown = match &handle.read(cx).drag {
             Some(d) if d.moved && !self.disabled => d.at >= 0.5,
@@ -134,14 +141,46 @@ impl RenderOnce for Switch {
             (false, true) => (
                 c(sw::SELECTED_TRACK_COLOR),
                 None,
-                c(if pressed { sw::SELECTED_PRESSED_HANDLE_COLOR } else { sw::SELECTED_HANDLE_COLOR }),
-                c(sw::SELECTED_ICON_COLOR),
+                c(if pressed {
+                    sw::SELECTED_PRESSED_HANDLE_COLOR
+                } else if hovered {
+                    sw::SELECTED_HOVER_HANDLE_COLOR
+                } else if focused {
+                    sw::SELECTED_FOCUS_HANDLE_COLOR
+                } else {
+                    sw::SELECTED_HANDLE_COLOR
+                }),
+                c(if pressed {
+                    sw::SELECTED_PRESSED_ICON_COLOR
+                } else if hovered {
+                    sw::SELECTED_HOVER_ICON_COLOR
+                } else if focused {
+                    sw::SELECTED_FOCUS_ICON_COLOR
+                } else {
+                    sw::SELECTED_ICON_COLOR
+                }),
             ),
             (false, false) => (
                 c(sw::UNSELECTED_TRACK_COLOR),
                 Some(c(sw::UNSELECTED_TRACK_OUTLINE_COLOR)),
-                c(if pressed { sw::UNSELECTED_PRESSED_HANDLE_COLOR } else { sw::UNSELECTED_HANDLE_COLOR }),
-                c(sw::UNSELECTED_ICON_COLOR),
+                c(if pressed {
+                    sw::UNSELECTED_PRESSED_HANDLE_COLOR
+                } else if hovered {
+                    sw::UNSELECTED_HOVER_HANDLE_COLOR
+                } else if focused {
+                    sw::UNSELECTED_FOCUS_HANDLE_COLOR
+                } else {
+                    sw::UNSELECTED_HANDLE_COLOR
+                }),
+                c(if pressed {
+                    sw::UNSELECTED_PRESSED_ICON_COLOR
+                } else if hovered {
+                    sw::UNSELECTED_HOVER_ICON_COLOR
+                } else if focused {
+                    sw::UNSELECTED_FOCUS_ICON_COLOR
+                } else {
+                    sw::UNSELECTED_ICON_COLOR
+                }),
             ),
         };
         let layer = if shown { c(sw::SELECTED_TRACK_COLOR) } else { c(ColorRole::OnSurface) };

@@ -8,7 +8,8 @@
 //! and a 256 dp clock dial whose 48 dp primary handle sits on a 2 dp track from an 8 dp centre.
 //! 24 hour dials hold the hours past noon on an inner ring. Clicking or dragging on the dial sets
 //! the value, and letting go of the hour moves on to the minutes. The input picker replaces the
-//! dial with 96 by 72 dp fields that take digits from the keyboard, with supporting labels below.
+//! dial with 96 by 72 dp fields that take digits from the keyboard, with supporting labels below,
+//! and [`TimePicker::scroll_mode`] offers the M3 Expressive looping [`ScrollField`] wheels.
 //! [`TimePickerDialog`] places either in a modal with Cancel and OK and a button that switches
 //! between them. The time is the app's; the picker keeps which part is being set
 
@@ -199,10 +200,28 @@ impl RenderOnce for TimePicker {
             dial_angle: DualTrack::at(init_a),
             dial_radius: DualTrack::at(init_r),
         });
-        let (part, held, dragging, hour_focus, minute_focus) = {
+        let (mut part, held, dragging, hour_focus, minute_focus) = {
             let s = state.read(cx);
             (s.part, s.held, s.dragging, s.hour_focus.clone(), s.minute_focus.clone())
         };
+        if self.input_mode {
+            let focused_part = if minute_focus.is_focused(window) {
+                Some(Part::Minute)
+            } else if hour_focus.is_focused(window) {
+                Some(Part::Hour)
+            } else {
+                None
+            };
+            if let Some(fp) = focused_part
+                && fp != part
+            {
+                part = fp;
+                state.update(cx, |s, _| {
+                    s.part = fp;
+                    s.typed.clear();
+                });
+            }
+        }
         let theme = cx.theme().clone();
         let typo = &theme.typography;
         let t = Time::new(self.time.hour, self.time.minute);
@@ -577,7 +596,12 @@ fn dial(
     let centre = size / 2.0;
     let at = |a: f32, r: f32| (centre + r * a.sin(), centre - r * a.cos());
     let (hx, hy) = at(a, r);
-    let (track, primary) = (c(tk::CLOCK_DIAL_SELECTOR_TRACK_CONTAINER_COLOR), c(tk::CLOCK_DIAL_SELECTOR_HANDLE_CONTAINER_COLOR));
+    let (track, primary, on_primary) = (
+        c(tk::CLOCK_DIAL_SELECTOR_TRACK_CONTAINER_COLOR),
+        c(tk::CLOCK_DIAL_SELECTOR_HANDLE_CONTAINER_COLOR),
+        c(tk::CLOCK_DIAL_SELECTED_LABEL_TEXT_COLOR),
+    );
+    let show_handle_dot = part == Part::Minute && !t.minute.is_multiple_of(5);
     let painter = canvas(
         |b, window, _| window.insert_hitbox(b, gpui::HitboxBehavior::Normal),
         move |b: Bounds<Pixels>, hitbox, window, _| {
@@ -590,6 +614,9 @@ fn dial(
             );
             fill_polygon(window, &circle((ox + centre, oy + centre), tk::CLOCK_DIAL_SELECTOR_CENTER_CONTAINER_SIZE / 2.0, 24), primary);
             fill_polygon(window, &circle((ox + hx, oy + hy), handle / 2.0, 48), primary);
+            if show_handle_dot {
+                fill_polygon(window, &circle((ox + hx, oy + hy), HANDLE_DOT_SIZE / 2.0, 16), on_primary);
+            }
             // Pointer input over the whole dial; a drag continues anywhere in the window
             let pick = {
                 let f = on_change.clone();
@@ -734,7 +761,8 @@ impl TimePickerDialog {
 impl RenderOnce for TimePickerDialog {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let input_mode = self.picker.input_mode;
-        let mut mode = IconButton::standard(child_id(&self.id, "mode"), if input_mode { "schedule" } else { "keyboard" });
+        let mut mode = IconButton::standard(child_id(&self.id, "mode"), if input_mode { "schedule" } else { "keyboard" })
+            .accessible_label(if input_mode { "Switch to clock" } else { "Switch to text input" });
         if let Some(f) = self.on_mode.clone() {
             mode = mode.on_click(move |e, w, cx| f(e, w, cx));
         }

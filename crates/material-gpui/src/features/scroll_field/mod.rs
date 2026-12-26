@@ -590,7 +590,7 @@ impl RenderOnce for ScrollField {
                             let now = cx.background_executor().now();
                             let y = f32::from(e.position.y);
                             w.focus(&f_down, cx);
-                            drag_start.update(cx, |s, _| {
+                            drag_start.update(cx, |s, cx| {
                                 s.wheel_snap = None;
                                 s.glide_target = None;
                                 s.drag_start_y = Some(y);
@@ -599,7 +599,9 @@ impl RenderOnce for ScrollField {
                                 s.drag_velocity = 0.0;
                                 s.dragging = false;
                                 s.swallow_click = false;
+                                cx.notify();
                             });
+                            w.refresh();
                         })
                         .on_key_down(move |e: &KeyDownEvent, w, cx| {
                             if e.keystroke.modifiers.modified() || len == 0 {
@@ -749,7 +751,7 @@ impl RenderOnce for ScrollField {
                     .text_color(col.input_text)
                     .typeset(ACTIVE_FONT, &theme.typography)
                     .child(shown.clone());
-                if !self.disabled {
+                if !self.disabled && focus.is_focused(window) {
                     content = content.child(div().flex_none().w(px(CARET_WIDTH)).h(px(CARET_HEIGHT)).bg(col.caret));
                 }
                 let mut field = div()

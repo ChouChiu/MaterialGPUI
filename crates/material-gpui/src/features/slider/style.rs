@@ -8,14 +8,17 @@ use gpui::Hsla;
 pub const INSIDE_CORNER: f32 = 2.0;
 pub const VALUE_INDICATOR_WIDTH: f32 = 48.0;
 pub const VALUE_INDICATOR_HEIGHT: f32 = 44.0;
+pub const VALUE_INDICATOR_PADDING: f32 = 12.0;
 /// Space between the value indicator and the handle, Compose `SliderDefaults` label offset
 pub const VALUE_INDICATOR_SPACE: f32 = 4.0;
 /// Stop indicator colors from the spec's color table, see the module docs
 pub const STOP_ON_ACTIVE: ColorRole = tk::STOP_INDICATOR_COLOR_SELECTED;
 pub const STOP_ON_INACTIVE: ColorRole = tk::STOP_INDICATOR_COLOR;
 pub const INSET_ICON_COLOR_ACTIVE: ColorRole = ColorRole::OnPrimary;
-/// Flutter desktop `RoundSliderOverlayShape` default radius
+/// Flutter desktop `RoundSliderOverlayShape` default radius (Md3)
 pub const OVERLAY_RADIUS: f32 = 24.0;
+/// Pill halo padding around the M3E vertical bar handle
+pub(super) const EXPRESSIVE_HALO_PAD: f32 = 6.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Colors {

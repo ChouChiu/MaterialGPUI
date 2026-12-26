@@ -51,6 +51,7 @@ struct RevealState {
     start_x: Option<f32>,
     start_offset: f32,
     dragging: bool,
+    swallow_click: bool,
 }
 
 /// Wraps any list item content with horizontal drag-to-reveal trailing actions
@@ -92,10 +93,10 @@ impl RenderOnce for RevealListItem {
 
         let state = window.use_keyed_state(child_id(&self.id, "reveal"), cx, |_, _| RevealState::default());
         let spec = TimedSpec::symmetric(REVEAL_TIMED_MS, curve::FAST_OUT_SLOW_IN);
-        let (offset, tracking, moving) = state.update(cx, |s, cx| {
+        let (offset, tracking, dragging, swallow_click, moving) = state.update(cx, |s, cx| {
             let target = if s.open { tray_width } else { 0.0 };
             let m = s.start_x.is_none() && s.offset.advance(style, target, MotionKey::FastSpatial, settle::PIXELS, spec, cx);
-            (s.offset.value().clamp(0.0, tray_width * 1.4), s.start_x.is_some(), m)
+            (s.offset.value().clamp(0.0, tray_width * 1.4), s.start_x.is_some(), s.dragging, s.swallow_click, m)
         });
         if moving {
             window.request_animation_frame();
@@ -160,6 +161,15 @@ impl RenderOnce for RevealListItem {
 
         let start = state.clone();
         let mut fg_wrap = div().id(child_id(&self.id, "fg")).relative().w_full().left(px(-offset)).children(self.child);
+        if dragging || swallow_click {
+            // Absorb pointer release over the dragged foreground so child `on_click` handlers do not fire
+            let swallow = state.clone();
+            fg_wrap =
+                fg_wrap.child(div().id(child_id(&self.id, "drag-shield")).absolute().inset_0().occlude().on_click(move |_, _, cx| {
+                    swallow.update(cx, |s, _| s.swallow_click = false);
+                    cx.stop_propagation();
+                }));
+        }
         if tray_width > 0.0 {
             fg_wrap = fg_wrap.capture_any_mouse_down(move |e, window, cx| {
                 if e.button != MouseButton::Left {
@@ -170,12 +180,34 @@ impl RenderOnce for RevealListItem {
                     s.start_x = Some(x);
                     s.start_offset = s.offset.value();
                     s.dragging = false;
+                    s.swallow_click = false;
                 });
                 window.refresh();
             });
         }
 
         let mut outer = div().id(self.id.clone()).relative().w_full().overflow_hidden().bg(rc.container);
+        if tray_width > 0.0 {
+            let key_st = state.clone();
+            outer = outer.on_key_down(move |e, window, cx| {
+                if e.keystroke.modifiers.modified() {
+                    return;
+                }
+                let want = match e.keystroke.key.as_str() {
+                    "left" => Some(true),
+                    "right" | "escape" if key_st.read(cx).open => Some(false),
+                    _ => None,
+                };
+                if let Some(open) = want {
+                    key_st.update(cx, |s, cx| {
+                        s.open = open;
+                        cx.notify();
+                    });
+                    window.refresh();
+                    cx.stop_propagation();
+                }
+            });
+        }
         if offset > 0.5 || tracking {
             outer = outer.child(tray);
         }
@@ -222,6 +254,7 @@ impl RenderOnce for RevealListItem {
                                     return (false, false);
                                 }
                                 s.dragging = false;
+                                s.swallow_click = true;
                                 let cur = s.offset.value();
                                 if cur >= tray_width * (1.0 + REVEAL_FULL_SWIPE_FRACTION * 0.5) {
                                     s.open = false;

@@ -17,7 +17,7 @@ use crate::core::motion::{TimedSpec, curve, settle};
 use crate::core::theme::ActiveTheme;
 use crate::core::tokens::{ColorRole, Corners, MotionKey, list as tk};
 use crate::shared::icon::{Icon, IconName, symbol};
-use crate::shared::interaction::{ClickHandler, Surface, child_id, interactive, round};
+use crate::shared::interaction::{ClickHandler, Surface, a11y_disabled, child_id, interactive, round};
 use crate::shared::overlay;
 use crate::shared::text::Typeset;
 use crate::shared::tween::DualTrack;
@@ -42,6 +42,7 @@ pub struct ExpandableListItem {
     default_expanded: bool,
     disabled: bool,
     segmented: bool,
+    segment: Option<(usize, usize)>,
     container: Option<ColorRole>,
     on_toggle: Option<ExpandToggleHandler>,
     children: Vec<AnyElement>,
@@ -58,6 +59,7 @@ impl ExpandableListItem {
             default_expanded: false,
             disabled: false,
             segmented: false,
+            segment: None,
             container: None,
             on_toggle: None,
             children: Vec::new(),
@@ -97,6 +99,13 @@ impl ExpandableListItem {
 
     pub fn segmented(mut self, segmented: bool) -> Self {
         self.segmented = segmented;
+        self
+    }
+
+    /// Position (`index` of `count`) within a segmented group for first/middle/last corners
+    pub fn segment(mut self, index: usize, count: usize) -> Self {
+        self.segmented = true;
+        self.segment = Some((index, count));
         self
     }
 
@@ -163,7 +172,7 @@ impl RenderOnce for ExpandableListItem {
             text = text.child(div().text_color(ic.supporting).typeset(tk::ITEM_SUPPORTING_TEXT_FONT, typo).truncate().child(s));
         }
 
-        let chevron = div()
+        let mut chevron = div()
             .flex()
             .flex_none()
             .items_center()
@@ -171,6 +180,9 @@ impl RenderOnce for ExpandableListItem {
             .size(px(EXPAND_ICON_BUTTON_SIZE))
             .bg(icon_bg)
             .child(Icon::new(symbol::EXPAND).size(EXPAND_ICON_SIZE).color(icon_fg).rotation(-std::f32::consts::PI * t));
+        if self.disabled {
+            chevron = chevron.opacity(tk::ITEM_DISABLED_TRAILING_ICON_OPACITY);
+        }
         let chevron = round(chevron, ec.icon_shape.corners().resolve(EXPAND_ICON_BUTTON_SIZE, EXPAND_ICON_BUTTON_SIZE));
 
         let header_id = child_id(&self.id, "header");
@@ -193,27 +205,36 @@ impl RenderOnce for ExpandableListItem {
             let icon_size = if style.is_expressive() { tk::ITEM_LEADING_ICON_EXPRESSIVE_SIZE } else { tk::ITEM_LEADING_ICON_SIZE };
             let lead_el = match leading {
                 Leading::Icon(i) => Icon::new(i).size(icon_size).color(ic.leading).into_any_element(),
-                Leading::Avatar(a) => div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(px(tk::ITEM_LEADING_AVATAR_SIZE))
-                    .rounded_full()
-                    .bg(theme.color(tk::ITEM_LEADING_AVATAR_COLOR))
-                    .text_color(theme.color(tk::ITEM_LEADING_AVATAR_LABEL_COLOR))
-                    .typeset(tk::ITEM_LEADING_AVATAR_LABEL_FONT, typo)
-                    .child(a)
-                    .into_any_element(),
+                Leading::Avatar(a) => {
+                    let mut av = div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(tk::ITEM_LEADING_AVATAR_SIZE))
+                        .rounded_full()
+                        .bg(theme.color(tk::ITEM_LEADING_AVATAR_COLOR))
+                        .text_color(theme.color(tk::ITEM_LEADING_AVATAR_LABEL_COLOR))
+                        .typeset(tk::ITEM_LEADING_AVATAR_LABEL_FONT, typo)
+                        .child(a);
+                    if self.disabled {
+                        av = av.opacity(tk::ITEM_DISABLED_LEADING_ICON_OPACITY);
+                    }
+                    av.into_any_element()
+                }
                 Leading::Element(e) => div().flex_none().child(e).into_any_element(),
             };
             header = header.child(lead_el);
         }
         header = header.child(text).child(chevron);
 
-        let container_corners = if style.is_expressive() || self.segmented { ec.container_shape.corners() } else { Corners::all(0.0) };
+        let container_corners = match self.segment {
+            Some((i, n)) => segment_corners(i, n, tk::ITEM_CONTAINER_EXPRESSIVE_SHAPE.corners().top_start),
+            None if style.is_expressive() || self.segmented => ec.container_shape.corners(),
+            None => Corners::all(0.0),
+        };
         let header_el = if self.disabled {
-            round(header, container_corners).into_any_element()
+            round(a11y_disabled(header), container_corners).into_any_element()
         } else {
             let st = state.clone();
             let controlled = self.expanded.is_some();

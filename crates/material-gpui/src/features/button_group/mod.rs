@@ -14,16 +14,17 @@
 
 mod style;
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::{
-    App, ClickEvent, ElementId, InteractiveElement, IntoElement, MouseButton, ParentElement, RenderOnce, SharedString, Styled, Window, div,
-    px,
+    App, ClickEvent, ElementId, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, RenderOnce,
+    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
 
 use crate::core::motion::settle;
 use crate::core::theme::ActiveTheme;
-use crate::core::tokens::{Corners, MotionKey, connected_button_group_small as connected, standard_button_group_small as standard};
+use crate::core::tokens::{Corners, MotionKey, connected_button_group_small as connected};
 use crate::features::button::{Button, ButtonSize, ButtonVariant, metrics};
 use crate::shared::icon::IconName;
 use crate::shared::interaction::{ClickHandler, child_id};
@@ -35,12 +36,13 @@ pub struct GroupItem {
     label: SharedString,
     icon: Option<IconName>,
     selected: Option<bool>,
+    disabled: bool,
     on_click: Option<ClickHandler>,
 }
 
 impl GroupItem {
     pub fn new(label: impl Into<SharedString>) -> Self {
-        Self { label: label.into(), icon: None, selected: None, on_click: None }
+        Self { label: label.into(), icon: None, selected: None, disabled: false, on_click: None }
     }
 
     pub fn icon(mut self, icon: impl Into<IconName>) -> Self {
@@ -50,6 +52,11 @@ impl GroupItem {
 
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = Some(selected);
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
         self
     }
 
@@ -159,11 +166,13 @@ impl Motion {
 impl RenderOnce for ButtonGroup {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let gap = match self.kind {
-            GroupKind::Standard => standard::BETWEEN_SPACE,
+            GroupKind::Standard => standard_gap(self.size),
             GroupKind::Connected => connected::BETWEEN_SPACE,
         };
+        let (inner_corner, pressed_inner_corner) = connected_inner_corners(self.size);
         let n = self.items.len();
         let ids: Vec<ElementId> = (0..n).map(|i| child_id(&self.id, i.to_string())).collect();
+        let handles: Rc<RefCell<Vec<Option<FocusHandle>>>> = Rc::new(RefCell::new(vec![None; n]));
         let (widths, motion) = if self.kind == GroupKind::Standard && n > 1 {
             let style = cx.theme().style;
             let limit = metrics(style, self.size).trailing;
@@ -193,8 +202,10 @@ impl RenderOnce for ButtonGroup {
         } else {
             (None, None)
         };
+        let group_id = self.id.clone();
         let buttons = self.items.into_iter().zip(ids).enumerate().map(|(i, (item, id))| {
-            let mut b = Button::new(id, item.label, self.variant).size(self.size);
+            let disabled = item.disabled;
+            let mut b = Button::new(id, item.label, self.variant).size(self.size).disabled(disabled).focus_sink(handles.clone(), i);
             if let Some(w) = widths.as_ref().map(|w| w[i]) {
                 b = b.width(w);
             }
@@ -210,45 +221,64 @@ impl RenderOnce for ButtonGroup {
             if self.kind == GroupKind::Connected {
                 // Selected items round fully (50% inner corners); others keep small inner corners
                 let (rest, pressed) = if item.selected == Some(true) {
-                    (Corners::FULL, connected_corners(i, n, connected::PRESSED_INNER_CORNER_CORNER_SIZE))
+                    (Corners::FULL, connected_corners(i, n, pressed_inner_corner))
                 } else {
-                    (
-                        connected_corners(i, n, connected::INNER_CORNER_CORNER_SIZE),
-                        connected_corners(i, n, connected::PRESSED_INNER_CORNER_CORNER_SIZE),
-                    )
+                    (connected_corners(i, n, inner_corner), connected_corners(i, n, pressed_inner_corner))
                 };
                 b = b.corners(rest, Some(pressed));
             }
-            let Some((motion, _)) = motion.clone() else { return b.into_any_element() };
-            let (down, up, out) = (motion.clone(), motion.clone(), motion);
-            let release = |m: &mut Motion, cx: &mut gpui::Context<Motion>| {
-                if m.pressed.take().is_some() {
-                    cx.notify();
-                }
-            };
-            div()
-                .flex_none()
-                .capture_any_mouse_down(move |event, window, cx| {
-                    if event.button != MouseButton::Left {
+            let mut slot = div().id(child_id(&group_id, format!("slot-{i}"))).flex_none();
+            if !disabled && n > 1 {
+                let handles = handles.clone();
+                slot = slot.on_key_down(move |e: &KeyDownEvent, w, cx| {
+                    if e.keystroke.modifiers.modified() {
                         return;
                     }
-                    down.update(cx, |m, cx| {
-                        m.pressed = Some(i);
-                        if let Some(h) = m.holding.get_mut(i) {
-                            *h = true;
-                        }
-                        cx.notify();
-                    });
-                    window.refresh();
-                })
-                .capture_any_mouse_up(move |event, _, cx| {
-                    if event.button == MouseButton::Left {
-                        up.update(cx, release);
+                    let h = handles.borrow();
+                    let target = match e.keystroke.key.as_str() {
+                        "left" => (1..n).find_map(|d| h[(i + n - d) % n].clone()),
+                        "right" => (1..n).find_map(|d| h[(i + d) % n].clone()),
+                        "home" => h.iter().find_map(Clone::clone),
+                        "end" => h.iter().rev().find_map(Clone::clone),
+                        _ => return,
+                    };
+                    if let Some(target) = target {
+                        w.focus(&target, cx);
+                        cx.stop_propagation();
                     }
-                })
-                .on_mouse_up_out(MouseButton::Left, move |_, _, cx| out.update(cx, release))
-                .child(b)
-                .into_any_element()
+                });
+            }
+            if let Some((motion, _)) = motion.clone()
+                && !disabled
+            {
+                let (down, up, out) = (motion.clone(), motion.clone(), motion);
+                let release = |m: &mut Motion, cx: &mut gpui::Context<Motion>| {
+                    if m.pressed.take().is_some() {
+                        cx.notify();
+                    }
+                };
+                slot = slot
+                    .capture_any_mouse_down(move |event, window, cx| {
+                        if event.button != MouseButton::Left {
+                            return;
+                        }
+                        down.update(cx, |m, cx| {
+                            m.pressed = Some(i);
+                            if let Some(h) = m.holding.get_mut(i) {
+                                *h = true;
+                            }
+                            cx.notify();
+                        });
+                        window.refresh();
+                    })
+                    .capture_any_mouse_up(move |event, _, cx| {
+                        if event.button == MouseButton::Left {
+                            up.update(cx, release);
+                        }
+                    })
+                    .on_mouse_up_out(MouseButton::Left, move |_, _, cx| out.update(cx, release));
+            }
+            slot.child(b).into_any_element()
         });
         let mut row = div().flex().flex_none().items_center().gap(px(gap)).children(buttons);
         // Measure natural widths only at rest, so the hand-off always starts from them
@@ -258,7 +288,7 @@ impl RenderOnce for ButtonGroup {
                 motion.update(cx, |m, _| m.natural = w);
             });
         }
-        row
+        row.id(self.id).role(gpui::Role::Group)
     }
 }
 
@@ -274,6 +304,24 @@ mod tests {
         assert_eq!(mid, Corners::all(8.0));
         let single = connected_corners(0, 1, 8.0);
         assert_eq!(single, Corners::FULL);
+    }
+
+    #[test]
+    fn per_size_standard_gap_and_connected_corners() {
+        assert_eq!(standard_gap(ButtonSize::ExtraSmall), 18.0);
+        assert_eq!(standard_gap(ButtonSize::Small), 12.0);
+        assert_eq!(standard_gap(ButtonSize::Medium), 8.0);
+        assert_eq!(standard_gap(ButtonSize::Large), 8.0);
+        assert_eq!(standard_gap(ButtonSize::ExtraLarge), 8.0);
+
+        assert_eq!(connected_inner_corners(ButtonSize::ExtraSmall), (4.0, 2.0));
+        assert_eq!(connected_inner_corners(ButtonSize::Small), (8.0, 4.0));
+        assert_eq!(connected_inner_corners(ButtonSize::Medium), (8.0, 4.0));
+        assert_eq!(connected_inner_corners(ButtonSize::Large), (16.0, 8.0));
+        assert_eq!(connected_inner_corners(ButtonSize::ExtraLarge), (20.0, 12.0));
+
+        let item = GroupItem::new("Bold").disabled(true);
+        assert!(item.disabled);
     }
 
     #[test]

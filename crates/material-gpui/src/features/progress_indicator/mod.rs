@@ -177,8 +177,9 @@ impl RenderOnce for LinearProgress {
             }
             anim.read(cx).value().clamp(0.0, 1.0)
         });
+        let has_wave = wavy && value.is_none_or(|v| v > 0.001);
         let (t, animated) =
-            if value.is_none() || wavy { clock::looping(&self.id, LINEAR_STILL, window, cx) } else { (Duration::ZERO, false) };
+            if value.is_none() || has_wave { clock::looping(&self.id, LINEAR_STILL, window, cx) } else { (Duration::ZERO, false) };
         let height = if wavy { lin::LARGE_HEIGHT } else { lin::HEIGHT };
         progress::indicator(self.id, self.value, self.label).w_full().h(px(height)).child(
             canvas(
@@ -201,11 +202,12 @@ pub struct CircularProgress {
     value: Option<f32>,
     label: Option<SharedString>,
     wavy: bool,
+    size: Option<f32>,
 }
 
 impl CircularProgress {
     pub fn new(id: impl Into<ElementId>) -> Self {
-        Self { id: id.into(), value: None, label: None, wavy: false }
+        Self { id: id.into(), value: None, label: None, wavy: false, size: None }
     }
 
     pub fn value(mut self, value: f32) -> Self {
@@ -221,6 +223,12 @@ impl CircularProgress {
     /// Wavy active indicator, expressive only
     pub fn wavy(mut self, wavy: bool) -> Self {
         self.wavy = wavy;
+        self
+    }
+
+    /// Override the indicator diameter in dp (for compact containers such as `RefreshIndicator`)
+    pub fn size(mut self, size: f32) -> Self {
+        self.size = Some(size.max(8.0));
         self
     }
 }
@@ -267,21 +275,24 @@ impl RenderOnce for CircularProgress {
             }
             anim.read(cx).value().clamp(0.0, 1.0)
         });
-        let (t, animated) = if value.is_none() || wavy {
+        let has_wave = wavy && value.is_none_or(|v| v > 0.001);
+        let (t, animated) = if value.is_none() || has_wave {
             clock::looping(&self.id, if expressive { CIRCULAR_STILL } else { DESKTOP_CIRCULAR_STILL }, window, cx)
         } else {
             (Duration::ZERO, false)
         };
-        let size = if wavy { circ::LARGE_SIZE } else { circ::SIZE };
+        let custom_size = self.size;
+        let size = custom_size.unwrap_or(if wavy { circ::LARGE_SIZE } else { circ::SIZE });
         progress::indicator(self.id, self.value, self.label).flex_none().size(px(size)).child(
             canvas(
                 |_, _, _| {},
                 move |bounds, _, window, _| {
                     let c = bounds.center();
                     let c = (f32::from(c.x), f32::from(c.y));
-                    let thick = circ::ACTIVE_THICKNESS;
+                    let thick = custom_size
+                        .map_or(circ::ACTIVE_THICKNESS, |s| (circ::ACTIVE_THICKNESS * (s / circ::SIZE)).clamp(2.0, circ::ACTIVE_THICKNESS));
                     let amp = if wavy { circ::ACTIVE_WAVE_AMPLITUDE } else { 0.0 };
-                    let radius = circ::SIZE / 2.0 - thick / 2.0;
+                    let radius = custom_size.unwrap_or(circ::SIZE) / 2.0 - thick / 2.0;
                     let waves = (TAU * radius / circ::ACTIVE_WAVE_WAVELENGTH).round();
                     let gap = (circ::TRACK_ACTIVE_SPACE + thick) / radius;
                     let (start, sweep) = match value {

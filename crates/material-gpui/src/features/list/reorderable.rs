@@ -411,8 +411,10 @@ impl RenderOnce for ReorderableList {
             }
             row = row.child(text);
             if let Some(trailing) = item.trailing {
+                let trailing_size =
+                    if style.is_expressive() { tk::ITEM_TRAILING_ICON_EXPRESSIVE_SIZE } else { tk::ITEM_TRAILING_ICON_SIZE };
                 row = row.child(match trailing {
-                    Trailing::Icon(i) => Icon::new(i).size(tk::ITEM_TRAILING_ICON_SIZE).color(fg_trail).into_any_element(),
+                    Trailing::Icon(i) => Icon::new(i).size(trailing_size).color(fg_trail).into_any_element(),
                     Trailing::Text(s) => div()
                         .flex_none()
                         .text_color(fg_trail_text)

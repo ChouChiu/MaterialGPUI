@@ -6,7 +6,8 @@
 //! dividers. Expressive (`M3e`) lists are segmented: items sit 2 dp apart with 4 dp inner and
 //! 16 dp outer corners, round to 16 dp when selected, and morph toward the selected shape while
 //! hovered (12 dp) and pressed (16 dp). Item heights grow with the lines shown, 56, 72 and 88 dp,
-//! and three-line items align their slots to the top
+//! and three-line items align their slots to the top. Interactive variants include
+//! [`ExpandableListItem`], [`ReorderableList`] and [`RevealListItem`]
 
 mod expandable;
 mod reorderable;
@@ -30,7 +31,7 @@ use crate::core::tokens::{ColorRole, MotionKey, list as tk, motion};
 use crate::features::divider::Divider;
 use crate::shared::geometry::lerp_corners;
 use crate::shared::icon::{Icon, IconName};
-use crate::shared::interaction::{ClickHandler, Surface, child_id, interactive, use_state};
+use crate::shared::interaction::{ClickHandler, Surface, a11y_disabled, child_id, interactive, use_state};
 use crate::shared::text::Typeset;
 use crate::shared::tween::DualTrack;
 
@@ -236,18 +237,23 @@ impl RenderOnce for ListItem {
         if let Some(l) = self.leading {
             let leading = match l {
                 Leading::Icon(i) => Icon::new(i).size(icon_size).color(col.leading).into_any_element(),
-                Leading::Avatar(t) => div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(px(tk::ITEM_LEADING_AVATAR_SIZE))
-                    .rounded_full()
-                    .bg(theme.color(tk::ITEM_LEADING_AVATAR_COLOR))
-                    .text_color(theme.color(tk::ITEM_LEADING_AVATAR_LABEL_COLOR))
-                    .typeset(tk::ITEM_LEADING_AVATAR_LABEL_FONT, typo)
-                    .child(t)
-                    .into_any_element(),
+                Leading::Avatar(t) => {
+                    let mut av = div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(tk::ITEM_LEADING_AVATAR_SIZE))
+                        .rounded_full()
+                        .bg(theme.color(tk::ITEM_LEADING_AVATAR_COLOR))
+                        .text_color(theme.color(tk::ITEM_LEADING_AVATAR_LABEL_COLOR))
+                        .typeset(tk::ITEM_LEADING_AVATAR_LABEL_FONT, typo)
+                        .child(t);
+                    if self.disabled {
+                        av = av.opacity(tk::ITEM_DISABLED_LEADING_ICON_OPACITY);
+                    }
+                    av.into_any_element()
+                }
                 Leading::Element(e) => div().flex_none().child(e).into_any_element(),
             };
             row = if self.center_leading { row.child(div().flex_none().self_center().child(leading)) } else { row.child(leading) };
@@ -303,12 +309,14 @@ impl RenderOnce for ListItem {
                 let row = row.cursor_pointer().on_click(move |e, w, cx| f(e, w, cx));
                 interactive(row, self.id, surface, window, cx)
             }
-            _ => row
-                .rounded_tl(px(corners.top_start))
-                .rounded_tr(px(corners.top_end))
-                .rounded_br(px(corners.bottom_end))
-                .rounded_bl(px(corners.bottom_start))
-                .into_any_element(),
+            _ => {
+                let row = if self.disabled { a11y_disabled(row) } else { row };
+                row.rounded_tl(px(corners.top_start))
+                    .rounded_tr(px(corners.top_end))
+                    .rounded_br(px(corners.bottom_end))
+                    .rounded_bl(px(corners.bottom_start))
+                    .into_any_element()
+            }
         }
     }
 }

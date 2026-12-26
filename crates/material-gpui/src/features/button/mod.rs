@@ -9,6 +9,7 @@
 
 mod style;
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::{
@@ -65,11 +66,16 @@ pub enum ButtonShape {
     Square,
 }
 
+/// Shared focus-handle slots filled by buttons inside a group for keyboard traversal
+pub(crate) type FocusSlots = Rc<RefCell<Vec<Option<gpui::FocusHandle>>>>;
+
 #[derive(IntoElement)]
 pub struct Button {
     id: ElementId,
     accessible_label: Option<gpui::SharedString>,
+    expanded: Option<bool>,
     skip_traversal: bool,
+    focus_sink: Option<(FocusSlots, usize)>,
     label: SharedString,
     variant: ButtonVariant,
     size: ButtonSize,
@@ -94,7 +100,9 @@ impl Button {
         Self {
             id: id.into(),
             accessible_label: None,
+            expanded: None,
             skip_traversal: false,
+            focus_sink: None,
             label: label.into(),
             variant,
             size: ButtonSize::default(),
@@ -221,6 +229,18 @@ impl Button {
         self
     }
 
+    /// Set `aria-expanded` for buttons that open or close a popup or menu
+    pub fn aria_expanded(mut self, expanded: bool) -> Self {
+        self.expanded = Some(expanded);
+        self
+    }
+
+    /// Record this button's focus handle into a parent group's slot for keyboard traversal
+    pub(crate) fn focus_sink(mut self, handles: FocusSlots, index: usize) -> Self {
+        self.focus_sink = Some((handles, index));
+        self
+    }
+
     /// Skip Tab traversal while leaving pointer and assistive technology focus available
     pub fn skip_traversal(mut self, skip: bool) -> Self {
         self.skip_traversal = skip;
@@ -313,6 +333,17 @@ impl RenderOnce for Button {
         }
         if let Some(selected) = self.selected {
             el = el.aria_toggled(if selected { gpui::Toggled::True } else { gpui::Toggled::False });
+        }
+        if let Some(expanded) = self.expanded {
+            el = el.aria_expanded(expanded);
+        }
+        if let Some((handles, index)) = self.focus_sink
+            && !self.disabled
+        {
+            let focus = use_state(&self.id, window, cx).read(cx).focus.clone();
+            if let Some(slot) = handles.borrow_mut().get_mut(index) {
+                *slot = Some(focus);
+            }
         }
         if !self.disabled {
             el = el.cursor_pointer();

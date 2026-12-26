@@ -7,6 +7,7 @@ pub(super) const HEADER_TEXT_COLOR: ColorRole = ColorRole::OnSurface;
 pub(super) const CELL_TEXT_COLOR: ColorRole = ColorRole::OnSurface;
 pub(super) const SECONDARY_TEXT_COLOR: ColorRole = ColorRole::OnSurfaceVariant;
 pub(super) const SELECTED_ROW_COLOR: ColorRole = ColorRole::SecondaryContainer;
+pub(super) const SELECTED_ROW_OPACITY: f32 = 0.45;
 pub(super) const BORDER_COLOR: ColorRole = ColorRole::OutlineVariant;
 pub(super) const CONTAINER_SHAPE: ShapeKey = ShapeKey::CornerMedium;
 

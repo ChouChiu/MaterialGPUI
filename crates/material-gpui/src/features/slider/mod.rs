@@ -401,8 +401,14 @@ impl RenderOnce for Slider {
                 let (t0, t1) = ((cross - track_h) / 2.0, (cross + track_h) / 2.0);
                 if overlay_alpha > settle::STATE_LAYER {
                     let c = centres[overlay_index];
-                    let r = OVERLAY_RADIUS;
-                    let b = place(c - r, c + r, cross / 2.0 - r, cross / 2.0 + r);
+                    let (b, r) = if expressive {
+                        let hw = handle_w / 2.0 + EXPRESSIVE_HALO_PAD;
+                        let hh = handle_h / 2.0 + EXPRESSIVE_HALO_PAD;
+                        (place(c - hw, c + hw, cross / 2.0 - hh, cross / 2.0 + hh), hw)
+                    } else {
+                        let r = OVERLAY_RADIUS;
+                        (place(c - r, c + r, cross / 2.0 - r, cross / 2.0 + r), r)
+                    };
                     window.paint_quad(quad(
                         b,
                         GCorners::all(px(r)),
@@ -642,10 +648,16 @@ impl RenderOnce for Slider {
             let first = centres[0];
             let room = first - tk::HANDLE_WIDTH / 2.0 - tk::ACTIVE_HANDLE_LEADING_SPACE;
             let on_active = kind == SliderKind::Standard && room >= sz + 2.0 * 8.0;
-            let color = if on_active { theme.color(INSET_ICON_COLOR_ACTIVE) } else { theme.color(ColorRole::OnSecondaryContainer) };
+            let color = if self.disabled {
+                if on_active { col.stop_active } else { col.stop_inactive }
+            } else if on_active {
+                theme.color(INSET_ICON_COLOR_ACTIVE)
+            } else {
+                theme.color(ColorRole::OnSecondaryContainer)
+            };
             let start =
                 if on_active { 8.0 } else { (first + tk::HANDLE_WIDTH / 2.0 + tk::ACTIVE_HANDLE_LEADING_SPACE + 8.0).min(len - sz - 8.0) };
-            let icon = Icon::new(icon).size(sz).color(if self.disabled { col.active } else { color });
+            let icon = Icon::new(icon).size(sz).color(color);
             el = el.child(if vertical {
                 div().absolute().left(px((cross - sz) / 2.0)).bottom(px(start)).child(icon)
             } else {
@@ -666,12 +678,14 @@ impl RenderOnce for Slider {
                 .flex()
                 .items_center()
                 .justify_center()
-                .w(px(VALUE_INDICATOR_WIDTH))
+                .min_w(px(VALUE_INDICATOR_WIDTH))
+                .px(px(VALUE_INDICATOR_PADDING))
                 .h(px(VALUE_INDICATOR_HEIGHT))
                 .rounded_full()
                 .bg(theme.color(tk::VALUE_INDICATOR_CONTAINER_COLOR))
                 .text_color(theme.color(tk::VALUE_INDICATOR_LABEL_LABEL_TEXT_COLOR))
                 .typeset(tk::VALUE_INDICATOR_LABEL_LABEL_TEXT_FONT, &theme.typography)
+                .whitespace_nowrap()
                 .opacity(indicator_alpha)
                 .child(label);
             let bubble = if vertical {
@@ -723,5 +737,12 @@ mod tests {
         assert_eq!(segs.iter().filter(|s| s.active).count(), 1);
         let (segs, _) = layout(SliderKind::Centered, &[0.75], 204.0, 4.0);
         assert!(segs.iter().any(|s| s.active && s.start == 102.0));
+    }
+
+    #[test]
+    fn disabled_inset_icon_contrasts_with_active_track() {
+        let theme = crate::core::theme::Theme::default();
+        let col = colors(&theme, true);
+        assert_ne!(col.stop_active, col.active);
     }
 }

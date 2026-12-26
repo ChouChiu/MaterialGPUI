@@ -23,7 +23,7 @@ use gpui::{
 use crate::core::motion::{TimedSpec, curve};
 use crate::core::theme::ActiveTheme;
 use crate::core::tokens::{MotionKey, plain_tooltip as plain, rich_tooltip as rich};
-use crate::features::button::{Button, ButtonVariant};
+use crate::features::button::{self, Button, ButtonSize, ButtonVariant};
 use crate::shared::elevation::shadows;
 use crate::shared::interaction::{ClickHandler, child_id};
 use crate::shared::overlay;
@@ -328,7 +328,8 @@ fn rich_surface(id: &ElementId, subhead: Option<SharedString>, text: SharedStrin
             }
             b
         });
-        col = col.child(div().flex().ml(px(-12.0)).pt(px(RICH_TEXT_SPACE)).children(buttons));
+        let leading = button::metrics(theme.style, ButtonSize::Small).leading;
+        col = col.child(div().flex().ml(px(-leading)).pt(px(RICH_TEXT_SPACE)).children(buttons));
     }
     col.into_any_element()
 }

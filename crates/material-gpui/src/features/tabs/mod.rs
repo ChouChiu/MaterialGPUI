@@ -300,7 +300,7 @@ impl RenderOnce for Tabs {
                 m.tabs = bounds.iter().map(|b| (f32::from(b.origin.x) - left, f32::from(b.size.width))).collect();
             });
         });
-        let indicator_h = if is_primary { primary::ACTIVE_INDICATOR_HEIGHT } else { SECONDARY_INDICATOR_HEIGHT };
+        let indicator_h = if is_primary { primary::ACTIVE_INDICATOR_HEIGHT } else { secondary::ACTIVE_INDICATOR_HEIGHT };
         let r = primary::ACTIVE_INDICATOR_SHAPE.top_start;
         let mut indicator = div().absolute().bottom_0().left(px(ix)).w(px(iw.max(0.0))).h(px(indicator_h)).bg(indicator_color);
         if is_primary {

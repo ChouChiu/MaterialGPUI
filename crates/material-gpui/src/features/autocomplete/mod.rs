@@ -53,6 +53,8 @@ pub struct Autocomplete {
     options: Vec<SharedString>,
     open: bool,
     focused: bool,
+    disabled: bool,
+    clicking_menu: bool,
     filter_active: bool,
     highlighted: usize,
     empty_label: SharedString,
@@ -80,63 +82,7 @@ pub fn filter_options(options: &[SharedString], query: &str) -> Vec<SharedString
 
 impl Autocomplete {
     pub fn new(id: impl Into<ElementId>, variant: AutocompleteVariant, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let id = id.into();
-        let tf_variant = match variant {
-            AutocompleteVariant::Filled => TextFieldVariant::Filled,
-            AutocompleteVariant::Outlined => TextFieldVariant::Outlined,
-        };
-        let field_id = child_id(&id, "field");
-        let field = cx.new(|cx| TextField::new(field_id, tf_variant, window, cx).trailing_icon("arrow_drop_down"));
-        let weak = cx.weak_entity();
-        field.update(cx, |f, _| {
-            let weak = weak.clone();
-            f.set_on_trailing(move |_, window, cx| {
-                let _ = weak.update(cx, |this, cx| {
-                    this.open = !this.open;
-                    if this.open {
-                        this.filter_active = false;
-                        this.highlighted = 0;
-                        let focus = this.field.focus_handle(cx);
-                        window.focus(&focus, cx);
-                    }
-                    cx.notify();
-                });
-            });
-        });
-        let sub = cx.subscribe(&field, |this, _, event: &TextInputEvent, cx| match event {
-            TextInputEvent::Changed => {
-                if this.focused {
-                    this.open = true;
-                    this.filter_active = true;
-                    this.highlighted = 0;
-                    cx.notify();
-                }
-            }
-            TextInputEvent::Submitted => {
-                this.open = false;
-                cx.notify();
-            }
-            TextInputEvent::Focused => {
-                this.focused = true;
-            }
-            TextInputEvent::Blurred => {
-                this.focused = false;
-            }
-        });
-        Self {
-            id,
-            variant,
-            field,
-            options: Vec::new(),
-            open: false,
-            focused: false,
-            filter_active: false,
-            highlighted: 0,
-            empty_label: "No matches".into(),
-            on_select: None,
-            chevron: DualTrack::at(0.0),
-            _sub: sub,
-        }
+        Self::with_field(id, variant, window, cx, |f, _| f)
     }
 
     pub fn filled(id: impl Into<ElementId>, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -150,6 +96,23 @@ impl Autocomplete {
     pub fn options(mut self, options: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.options = options.into_iter().map(Into::into).collect();
         self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        if disabled {
+            self.open = false;
+        }
+        self
+    }
+
+    pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
+        self.disabled = disabled;
+        if disabled {
+            self.open = false;
+        }
+        self.field.update(cx, |f, cx| f.set_disabled(disabled, cx));
+        cx.notify();
     }
 
     /// Access the underlying `TextField` entity for label, placeholder, icons, error or text
@@ -195,6 +158,9 @@ impl Autocomplete {
             let weak = weak.clone();
             f.set_on_trailing(move |_, window, cx| {
                 let _ = weak.update(cx, |this, cx| {
+                    if this.disabled {
+                        return;
+                    }
                     this.open = !this.open;
                     if this.open {
                         this.filter_active = false;
@@ -208,7 +174,7 @@ impl Autocomplete {
         });
         let sub = cx.subscribe(&field, |this, _, event: &TextInputEvent, cx| match event {
             TextInputEvent::Changed => {
-                if this.focused {
+                if this.focused && !this.disabled {
                     this.open = true;
                     this.filter_active = true;
                     this.highlighted = 0;
@@ -224,6 +190,12 @@ impl Autocomplete {
             }
             TextInputEvent::Blurred => {
                 this.focused = false;
+                if this.clicking_menu {
+                    this.clicking_menu = false;
+                } else if this.open {
+                    this.open = false;
+                    cx.notify();
+                }
             }
         });
         Self {
@@ -233,6 +205,8 @@ impl Autocomplete {
             options: Vec::new(),
             open: false,
             focused: false,
+            disabled: false,
+            clicking_menu: false,
             filter_active: false,
             highlighted: 0,
             empty_label: "No matches".into(),
@@ -267,7 +241,14 @@ impl Render for Autocomplete {
             window.request_animation_frame();
         }
         let chev_rot = -std::f32::consts::PI * self.chevron.value().clamp(0.0, 1.0);
-        self.field.update(cx, |f, cx| f.set_trailing_rotation(chev_rot, cx));
+        let disabled = self.disabled;
+        self.field.update(cx, |f, cx| {
+            f.set_disabled(disabled, cx);
+            f.set_trailing_rotation(chev_rot, cx);
+        });
+        if disabled {
+            self.open = false;
+        }
         let current_text = self.field.read(cx).text(cx).to_string();
         let filtered = if self.filter_active { filter_options(&self.options, &current_text) } else { self.options.clone() };
         if !filtered.is_empty() && self.highlighted >= filtered.len() {
@@ -288,7 +269,7 @@ impl Render for Autocomplete {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
-                    if !this.open {
+                    if !this.disabled && !this.open {
                         this.open = true;
                         this.filter_active = false;
                         cx.notify();
@@ -296,7 +277,7 @@ impl Render for Autocomplete {
                 }),
             )
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, window, cx| {
-                if e.keystroke.modifiers.modified() {
+                if this.disabled || e.keystroke.modifiers.modified() {
                     return;
                 }
                 match e.keystroke.key.as_str() {
@@ -353,13 +334,13 @@ impl Render for Autocomplete {
             if natural.is_none() && p < 0.995 {
                 window.request_animation_frame();
             }
-            let mut list = div().flex().flex_col().w_full().py(px(MENU_VERTICAL_PADDING));
+            let mut list = div().flex().flex_col().w_full().py(px(col.vertical_padding));
             if filtered.is_empty() {
                 list = list.child(
                     div()
                         .flex()
                         .items_center()
-                        .h(px(MENU_ITEM_HEIGHT))
+                        .h(px(col.item_height))
                         .px(px(MENU_SIDE_PADDING))
                         .text_color(col.empty_text)
                         .typeset(col.supporting_font, &theme.typography)
@@ -381,7 +362,7 @@ impl Render for Autocomplete {
                         .flex()
                         .items_center()
                         .w_full()
-                        .h(px(MENU_ITEM_HEIGHT))
+                        .h(px(col.item_height))
                         .px(px(MENU_SIDE_PADDING))
                         .bg(bg)
                         .text_color(fg)
@@ -396,7 +377,7 @@ impl Render for Autocomplete {
                         layer: fg,
                         corners: Corners::all(0.0),
                         pressed: None,
-                        height: MENU_ITEM_HEIGHT,
+                        height: col.item_height,
                         disabled: !self.open,
                         focus_ring: Some(theme.color(ColorRole::Secondary)),
                         elevation: None,
@@ -420,27 +401,32 @@ impl Render for Autocomplete {
             let inner = round(inner, col.menu_shape.corners());
             let mut menu_box = div()
                 .id(child_id(&self.id, "popup"))
-                .occlude()
                 .flex()
                 .flex_col()
-                .overflow_hidden()
                 .opacity((p * 1.6).min(1.0))
+                .capture_any_mouse_down(cx.listener(|this, _, _, _| {
+                    this.clicking_menu = true;
+                }))
                 .on_mouse_down_out(cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| {
                     if !bounds.contains(&e.position) && this.open {
                         this.open = false;
                         cx.notify();
                     }
                 }));
+            if self.open {
+                menu_box = menu_box.occlude();
+            }
             if p < 0.995 {
+                menu_box = menu_box.overflow_hidden().m(px(-REVEAL_SHADOW)).p(px(REVEAL_SHADOW));
                 match natural {
-                    Some(h) => menu_box = menu_box.h(px(h * p)).child(inner),
+                    Some(h) => menu_box = menu_box.h(px(h * p + 2.0 * REVEAL_SHADOW)).child(inner),
                     None => {
                         menu_box = menu_box
                             .relative()
-                            .w(bounds.size.width)
+                            .w(bounds.size.width + px(2.0 * REVEAL_SHADOW))
                             .h(px(0.0))
                             .opacity(0.0)
-                            .child(div().absolute().top_0().left_0().w_full().child(inner));
+                            .child(div().absolute().top(px(REVEAL_SHADOW)).left(px(REVEAL_SHADOW)).w(bounds.size.width).child(inner));
                     }
                 }
             } else {
@@ -455,6 +441,9 @@ impl Render for Autocomplete {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::style::DesignStyle;
+    use crate::core::theme::Theme;
+    use crate::core::tokens::state_layer;
 
     #[test]
     fn filter_options_is_case_insensitive_substring() {
@@ -462,5 +451,21 @@ mod tests {
         assert_eq!(filter_options(&opts, "").len(), 4);
         assert_eq!(filter_options(&opts, "kyo"), vec![SharedString::from("Kyoto"), SharedString::from("Tokyo")]);
         assert!(filter_options(&opts, "zz").is_empty());
+    }
+
+    #[test]
+    fn autocomplete_tokens_follow_md3_and_m3e_styles() {
+        let mut theme = Theme::default();
+        theme.style = DesignStyle::Md3;
+        let md3 = colors(&theme, AutocompleteVariant::Filled);
+        assert_eq!(md3.item_height, 48.0);
+        assert_eq!(md3.vertical_padding, 8.0);
+        assert!((md3.item_highlight_bg.a - state_layer::HOVER_OPACITY).abs() < 1e-4);
+
+        theme.style = DesignStyle::M3e;
+        let m3e = colors(&theme, AutocompleteVariant::Outlined);
+        assert_eq!(m3e.item_height, 44.0);
+        assert_eq!(m3e.vertical_padding, 4.0);
+        assert_ne!(md3.menu_shape, m3e.menu_shape);
     }
 }

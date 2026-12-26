@@ -10,7 +10,8 @@
 //! small while it leaves at the start. At the end of a multi-browse or hero carousel the small
 //! and medium slots move to the start, so the last item can be large too. Padding is 16 dp at the sides (none for full screen), 8 dp
 //! between items (16 dp full screen) and 8 dp above and below, with 28 dp item corners. The wheel
-//! scrolls on the default spatial spring; hero and full-screen layouts snap one item per step.
+//! scrolls on the default spatial spring in `M3e` or a 300 ms ease-out curve in `Md3`; hero and
+//! full-screen layouts snap one item per step.
 //!
 //! A small item has no room for text (<https://m3.material.io/components/carousel/guidelines>):
 //! build items with [`Carousel::item_with`] to fade labels out as an item shrinks.

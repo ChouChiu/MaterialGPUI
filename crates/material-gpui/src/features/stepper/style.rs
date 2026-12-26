@@ -1,12 +1,14 @@
 //! Sizes, colors and shapes of Stepper (Flutter `stepper.dart` parity)
 
-use crate::core::tokens::ColorRole;
+use crate::core::tokens::{ColorRole, Corners};
 
 pub(super) const CIRCLE_SIZE: f32 = 24.0;
 pub(super) const CIRCLE_ICON_SIZE: f32 = 16.0;
 pub(super) const HEADER_HEIGHT: f32 = 48.0;
 pub(super) const HEADER_GAP: f32 = 12.0;
 pub(super) const HEADER_PADDING: f32 = 12.0;
+pub(super) const HEADER_CORNERS: Corners = Corners::all(8.0);
+pub(super) const DISABLED_OPACITY: f32 = 0.38;
 pub(super) const CONNECTOR_THICKNESS: f32 = 1.0;
 pub(super) const VERTICAL_CONNECTOR_INSET: f32 = HEADER_PADDING + CIRCLE_SIZE / 2.0;
 pub(super) const BODY_INDENT: f32 = HEADER_PADDING + CIRCLE_SIZE + HEADER_GAP;

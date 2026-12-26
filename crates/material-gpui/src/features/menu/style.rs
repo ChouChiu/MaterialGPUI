@@ -1,11 +1,11 @@
 //! Sizes, colors and shapes of the menu, per variant and design style
 
 use super::MenuColors;
+use crate::core::motion::{Curve, TimedSpec};
 use crate::core::theme::Theme;
 use crate::core::tokens::{
     ColorRole, Corners, Easing, ShapeKey, menu as base, motion, segmented_menu as seg, standard_menu as std_menu, vibrant_menu as vib,
 };
-use crate::shared::presence::Timeline;
 use gpui::Hsla;
 
 /// Baseline measurements from the spec table, which the baseline token set does not carry
@@ -28,27 +28,28 @@ pub(super) const MENUBAR_SHAPE: ShapeKey = ShapeKey::CornerSmall;
 pub(super) const SUBMENU_OFFSET: f32 = 4.0;
 /// How far the opening clip of a dropdown menu reaches past the menu, enough for its level 2 shadow
 pub(super) const REVEAL_SHADOW: f32 = 16.0;
-// Flutter's animated MenuAnchor uses separate tracks for panel height and opacity
+// Flutter's animated MenuAnchor timed spec (Md3) paired with M3e FastSpatial spring via `style_presence`
 pub(super) const OPEN_MS: f32 = motion::DURATION_LONG2;
 pub(super) const CLOSE_MS: f32 = motion::DURATION_SHORT3;
 const OPEN_HEIGHT: Easing = Easing::new(0.3, 0.0, 0.0, 1.0);
 const CLOSED_HEIGHT: f32 = 0.35;
 
-pub(super) fn panel_motion(t: Timeline) -> (f32, f32) {
-    if t.entering {
-        (OPEN_HEIGHT.apply(t.value), (t.value * OPEN_MS / motion::DURATION_SHORT1).min(1.0))
-    } else {
-        let close = motion::EASING_EMPHASIZED_ACCELERATE_CUBIC_BEZIER.apply(1.0 - t.value);
-        (1.0 - (1.0 - CLOSED_HEIGHT) * close, (t.value * CLOSE_MS / motion::DURATION_SHORT1).min(1.0))
-    }
+pub(super) const MENU_TIMED: TimedSpec =
+    TimedSpec::asymmetric(OPEN_MS, CLOSE_MS, Curve::Cubic(OPEN_HEIGHT), Curve::Cubic(motion::EASING_EMPHASIZED_ACCELERATE_CUBIC_BEZIER));
+
+pub(super) fn panel_motion(progress: f32, entering: bool) -> (f32, f32) {
+    let p = progress.clamp(0.0, 1.0);
+    let height = if entering { p } else { CLOSED_HEIGHT + (1.0 - CLOSED_HEIGHT) * p };
+    let opacity = (p * 2.0).min(1.0);
+    (height, opacity)
 }
 
-/// Each entry fades over half the opening and a third of the closing, with
-/// the lead and trailing entries spread across the same controller
-pub(super) fn entry_opacity(t: Timeline, index: usize, count: usize) -> f32 {
+/// Each entry fades progressively across the menu's open/close progress
+pub(super) fn entry_opacity(progress: f32, entering: bool, index: usize, count: usize) -> f32 {
+    let p = progress.clamp(0.0, 1.0);
     let fraction = index as f32 / count.saturating_sub(1).max(1) as f32;
-    let span = if t.entering { 0.5 } else { 1.0 / 3.0 };
-    ((t.value - fraction * span) / span).clamp(0.0, 1.0)
+    let span = if entering { 0.5 } else { 1.0 / 3.0 };
+    ((p - fraction * span) / span).clamp(0.0, 1.0)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

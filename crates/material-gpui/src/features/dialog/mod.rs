@@ -7,8 +7,8 @@
 //! medium supporting text, any content, and text button actions at the end 8 dp apart, 24 dp
 //! below the content. It appears over a scrim and closes on a
 //! click on the scrim or Escape when the app handles [`Dialog::on_dismiss`]. A full-screen dialog
-//! fills the window on the surface with a 56 dp header: a close button, a title large headline
-//! and a confirming action at the end
+//! fills the window on the high surface container (`SurfaceContainerHigh`) with a 56 dp header:
+//! a close button, a title large headline and a confirming action at the end
 //! The baseline dialog fades in place like Flutter DialogRoute:
 //! <https://github.com/flutter/flutter/blob/stable/packages/flutter/lib/src/material/dialog.dart>
 
@@ -22,14 +22,14 @@ use gpui::{
 };
 
 use crate::core::theme::ActiveTheme;
-use crate::core::tokens::{ColorRole, Easing, MotionKey, TypeRole, dialog as tk, motion, scrim};
+use crate::core::tokens::{ColorRole, MotionKey, TypeRole, dialog as tk, scrim};
 use crate::features::button::{Button, ButtonVariant};
 use crate::features::icon_button::IconButton;
 use crate::shared::elevation::shadows;
 use crate::shared::icon::{Icon, IconName};
 use crate::shared::interaction::{ClickHandler, child_id};
 use crate::shared::overlay;
-use crate::shared::presence::{presence, timed_presence};
+use crate::shared::presence::style_presence;
 use crate::shared::text::Typeset;
 
 pub use style::*;
@@ -123,9 +123,9 @@ impl gpui::ParentElement for Dialog {
     }
 }
 
-fn action_button(id: ElementId, a: Action) -> Button {
-    let mut b = Button::new(id, a.label, ButtonVariant::Text).content_color(tk::ACTION_LABEL_TEXT_COLOR);
-    if let Some(f) = a.on_click {
+fn action_button(id: ElementId, a: Action, open: bool) -> Button {
+    let mut b = Button::new(id, a.label, ButtonVariant::Text).content_color(tk::ACTION_LABEL_TEXT_COLOR).disabled(!open);
+    if open && let Some(f) = a.on_click {
         b = b.on_click(move |e, w, cx| f(e, w, cx));
     }
     b
@@ -135,13 +135,9 @@ impl RenderOnce for Dialog {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme().clone();
         let flutter_route = !self.full_screen && !theme.style.is_expressive();
-        let progress = if flutter_route {
-            timed_presence(&self.id, self.open, motion::DURATION_SHORT3, motion::DURATION_SHORT3, window, cx)
-                .map(|t| Easing::new(0.0, 0.0, 0.58, 1.0).apply(t.value))
-        } else {
-            let key = if self.full_screen { MotionKey::DefaultSpatial } else { MotionKey::FastEffects };
-            presence(&self.id, self.open, key, window, cx)
-        };
+        let (key, timed) =
+            if self.full_screen { (MotionKey::DefaultSpatial, FULL_SCREEN_TIMED) } else { (MotionKey::FastEffects, BASIC_TIMED) };
+        let progress = style_presence(&self.id, self.open, key, timed, window, cx);
         let focus = overlay::trap_focus(&self.id, progress.is_some(), window, cx);
         let Some(p) = progress else { return div().into_any_element() };
         let typo = &theme.typography;
@@ -158,7 +154,10 @@ impl RenderOnce for Dialog {
                 .h(px(FULL_SCREEN_HEADER_HEIGHT))
                 .px(px(FULL_SCREEN_HEADER_SPACE))
                 .child({
-                    let mut close = IconButton::standard(child_id(&self.id, "close"), "close").content_color(ColorRole::OnSurface);
+                    let mut close = IconButton::standard(child_id(&self.id, "close"), "close")
+                        .accessible_label("Close")
+                        .content_color(ColorRole::OnSurface)
+                        .disabled(!self.open);
                     if let Some(f) = dismiss.clone() {
                         close = close.on_click(move |e, w, cx| f(e, w, cx));
                     }
@@ -175,7 +174,7 @@ impl RenderOnce for Dialog {
                 );
             let n = self.actions.len();
             for (i, a) in self.actions.into_iter().enumerate().skip(n.saturating_sub(1)) {
-                header = header.child(action_button(child_id(&self.id, format!("action{i}")), a));
+                header = header.child(action_button(child_id(&self.id, format!("action{i}")), a, self.open));
             }
             // Slides up from the bottom edge
             let mut panel = div()
@@ -245,7 +244,9 @@ impl RenderOnce for Dialog {
         }
         card = card.children(self.content);
         if !self.actions.is_empty() {
-            let buttons = self.actions.into_iter().enumerate().map(|(i, a)| action_button(child_id(&self.id, format!("action{i}")), a));
+            let open = self.open;
+            let buttons =
+                self.actions.into_iter().enumerate().map(|(i, a)| action_button(child_id(&self.id, format!("action{i}")), a, open));
             card = card.child(div().flex().justify_end().gap(px(ACTION_SPACE)).pt(px(ACTIONS_TOP)).children(buttons));
         }
         let scrim_color = theme.color(scrim::CONTAINER_COLOR).opacity(scrim::CONTAINER_OPACITY * fade);

@@ -12,7 +12,10 @@ use crate::core::{
 use crate::shared::interaction::{child_id, use_state};
 use crate::shared::tween::DualTrack;
 
-use super::{layout::Slot, style::LINE};
+use super::{
+    layout::Slot,
+    style::{LINE, SCROLL_ANIM_MS},
+};
 
 pub(super) struct Scroll {
     position: DualTrack,
@@ -36,7 +39,7 @@ impl Scroll {
     }
 
     pub fn advance(state: &Entity<Self>, style: DesignStyle, max: f32, window: &mut Window, cx: &mut App) -> (f32, bool) {
-        let spec = TimedSpec::symmetric(300.0, curve::EASE_OUT);
+        let spec = TimedSpec::symmetric(SCROLL_ANIM_MS, curve::EASE_OUT);
         let (offset, moving) = state.update(cx, |s, cx| {
             s.target = s.target.clamp(0.0, max);
             let moving = s.position.advance(style, s.target, MotionKey::DefaultSpatial, settle::PROGRESS, spec, cx);

@@ -1,7 +1,8 @@
-//! App bars: top app bars (small, center aligned, medium, large) and the bottom app bar
+//! App bars: top app bars (small, center aligned, search, medium, large) and the bottom app bar
 //!
 //! Specs:
 //! - <https://m3.material.io/components/app-bars/specs>
+//! - <https://m3.material.io/components/app-bars/overview>
 //! - <https://m3.material.io/components/bottom-app-bar/specs> (baseline; M3 Expressive moves
 //!   bottom actions to the docked toolbar)
 //!
@@ -16,17 +17,19 @@
 
 mod style;
 
+use std::rc::Rc;
+
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, ScrollHandle, SharedString, Styled, Window,
-    div, px,
+    AnyElement, App, ClickEvent, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, ScrollHandle, SharedString,
+    StatefulInteractiveElement, Styled, Window, div, px,
 };
 
 use crate::core::color::mix;
 use crate::core::motion::{TimedSpec, curve, settle};
 use crate::core::theme::ActiveTheme;
-use crate::core::tokens::{MotionKey, TypeRole, app_bar as tk, app_bar_small as small, bottom_app_bar as bottom};
+use crate::core::tokens::{ColorRole, MotionKey, TypeRole, app_bar as tk, app_bar_small as small, bottom_app_bar as bottom};
 use crate::shared::elevation::shadows;
-use crate::shared::interaction::child_id;
+use crate::shared::interaction::{ClickHandler, Surface, child_id, interactive};
 use crate::shared::text::Typeset;
 use crate::shared::tween::DualTrack;
 
@@ -37,6 +40,8 @@ pub enum TopAppBarSize {
     #[default]
     Small,
     CenterAligned,
+    /// M3 Expressive search app bar with a pill search container between leading and trailing actions
+    Search,
     Medium,
     Large,
 }
@@ -52,6 +57,7 @@ pub struct TopAppBar {
     scrolled: bool,
     collapse: f32,
     scroll_handle: Option<ScrollHandle>,
+    on_search_click: Option<ClickHandler>,
 }
 
 impl TopAppBar {
@@ -66,6 +72,7 @@ impl TopAppBar {
             scrolled: false,
             collapse: 0.0,
             scroll_handle: None,
+            on_search_click: None,
         }
     }
 
@@ -77,12 +84,23 @@ impl TopAppBar {
         Self::new(id, TopAppBarSize::CenterAligned, title)
     }
 
+    /// M3 Expressive search app bar displaying a clickable pill search container with `placeholder`
+    pub fn search(id: impl Into<ElementId>, placeholder: impl Into<SharedString>) -> Self {
+        Self::new(id, TopAppBarSize::Search, placeholder)
+    }
+
     pub fn medium(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self {
         Self::new(id, TopAppBarSize::Medium, title)
     }
 
     pub fn large(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self {
         Self::new(id, TopAppBarSize::Large, title)
+    }
+
+    /// Click handler for the pill container of a [`TopAppBarSize::Search`] bar
+    pub fn on_search_click(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.on_search_click = Some(Rc::new(f));
+        self
     }
 
     /// Second line under the title, M3 Expressive only
@@ -147,7 +165,7 @@ impl RenderOnce for TopAppBar {
             window.request_animation_frame();
         }
         let scrolled_t = scrolled_anim.read(cx).value().clamp(0.0, 1.0);
-        let theme = cx.theme();
+        let theme = cx.theme().clone();
         let typo = &theme.typography;
         let k = if tall { auto_collapse } else { 0.0 };
         let height = expanded_h + (ROW_HEIGHT - expanded_h) * k;
@@ -157,14 +175,15 @@ impl RenderOnce for TopAppBar {
         let title_color = theme.color(tk::TITLE_COLOR);
         let subtitle_color = theme.color(tk::SUBTITLE_COLOR);
         let has_nav = self.navigation.is_some();
+        let action_count = self.actions.len();
         let heading = |role: TypeRole, sub: Option<SharedString>, centered: bool| {
-            let mut col = div().flex().flex_col().min_w_0();
+            let mut col = div().flex().flex_col().min_w_0().max_w_full();
             if centered {
                 col = col.items_center();
             }
-            col = col.child(div().text_color(title_color).typeset(role, typo).truncate().child(self.title.clone()));
+            col = col.child(div().max_w_full().text_color(title_color).typeset(role, typo).truncate().child(self.title.clone()));
             if let Some(s) = sub {
-                col = col.child(div().text_color(subtitle_color).typeset(subtitle_font, typo).truncate().child(s));
+                col = col.child(div().max_w_full().text_color(subtitle_color).typeset(subtitle_font, typo).truncate().child(s));
             }
             col
         };
@@ -180,15 +199,59 @@ impl RenderOnce for TopAppBar {
                 row = row.child(div().flex_1().min_w_0().pl(px(title_pad)).child(heading(title_font, subtitle.clone(), false)));
             }
             TopAppBarSize::CenterAligned => {
+                let inset = center_title_inset(has_nav, action_count);
                 row = row.child(div().flex_1());
-                // Centred on the bar, not on the space between the icons
+                // Centred on the bar with symmetric clearance for leading navigation and trailing actions
                 row = row.child(
-                    div().absolute().left_0().right_0().top_0().bottom_0().flex().items_center().justify_center().child(heading(
-                        title_font,
-                        subtitle.clone(),
-                        true,
-                    )),
+                    div()
+                        .absolute()
+                        .left(px(inset))
+                        .right(px(inset))
+                        .top_0()
+                        .bottom_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(heading(title_font, subtitle.clone(), true)),
                 );
+            }
+            TopAppBarSize::Search => {
+                let search_id = child_id(&self.id, "search");
+                let search_bg = mix(theme.color(tk::SEARCH_CONTAINER_COLOR), theme.color(tk::SEARCH_ON_SCROLL_CONTAINER_COLOR), scroll);
+                let search_fg = theme.color(tk::SEARCH_LABEL_COLOR);
+                let ring = theme.color(ColorRole::Secondary);
+                let pill_h = small::SEARCH_CONTAINER_HEIGHT;
+                let mut pill = div()
+                    .id(search_id.clone())
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .w_full()
+                    .h(px(pill_h))
+                    .px(px(SEARCH_TEXT_PADDING))
+                    .bg(search_bg)
+                    .text_color(search_fg)
+                    .typeset(small::SEARCH_LABEL_TEXT_FONT, typo)
+                    .child(div().max_w_full().truncate().child(self.title.clone()));
+                let pill_el = if let Some(f) = self.on_search_click {
+                    pill =
+                        pill.role(gpui::Role::Button).aria_label(self.title.clone()).cursor_pointer().on_click(move |e, w, cx| f(e, w, cx));
+                    let surface = Surface {
+                        style,
+                        layer: search_fg,
+                        corners: small::SEARCH_CONTAINER_SHAPE.corners(),
+                        pressed: None,
+                        height: pill_h,
+                        disabled: false,
+                        focus_ring: Some(ring),
+                        elevation: None,
+                        outline: None,
+                    };
+                    interactive(pill, search_id, surface, window, cx)
+                } else {
+                    pill.rounded_full().into_any_element()
+                };
+                row = row.child(div().flex_1().min_w_0().pl(px(tk::SEARCH_LEADING_SPACE)).pr(px(tk::SEARCH_TRAILING_SPACE)).child(pill_el));
             }
             TopAppBarSize::Medium | TopAppBarSize::Large => {
                 // The small title fades in over the row as the large one collapses away
@@ -276,5 +339,19 @@ mod tests {
         assert_eq!(metrics(TopAppBarSize::Large, false, false).0, 152.0);
         assert_eq!(metrics(TopAppBarSize::Medium, true, true).0, 136.0);
         assert_eq!(metrics(TopAppBarSize::Large, true, false), (120.0, TypeRole::DisplaySmall, TypeRole::TitleMedium, 20.0));
+    }
+
+    #[test]
+    fn search_app_bar_uses_search_tokens_and_center_title_clears_slots() {
+        assert_eq!(metrics(TopAppBarSize::Search, true, false), (ROW_HEIGHT, small::SEARCH_LABEL_TEXT_FONT, small::SUBTITLE_FONT, 0.0));
+        let bar = TopAppBar::search("search-bar", "Search mail");
+        assert_eq!(bar.size, TopAppBarSize::Search);
+        assert_eq!(bar.title, "Search mail");
+        // No nav or actions: falls back to TITLE_START (16 dp)
+        assert_eq!(center_title_inset(false, 0), TITLE_START);
+        // Leading nav (4 + 48 + 4 = 56 dp) clears a single leading button
+        assert_eq!(center_title_inset(true, 0), 56.0);
+        // Two trailing actions (4 + 2*48 + 4 = 104 dp) dominate over a single nav icon
+        assert_eq!(center_title_inset(true, 2), 104.0);
     }
 }

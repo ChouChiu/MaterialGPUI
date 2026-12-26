@@ -7,13 +7,31 @@ use crate::core::tokens::{
 };
 use gpui::{Hsla, transparent_black};
 
-/// Layout from the spec's measurements, which the token set does not carry: 16 dp beside the
-/// label, 8 dp beside an icon and between icon and label
-pub(super) const LABEL_SIDE_SPACE: f32 = 16.0;
-pub(super) const ICON_SIDE_SPACE: f32 = 8.0;
+/// Space between icon or avatar and label
 pub(super) const ICON_LABEL_SPACE: f32 = 8.0;
 /// Flutter `chip.dart` `_kSelectDuration`
 pub(super) const SELECT_MS: f32 = 195.0;
+
+/// Leading and trailing horizontal padding in dp for a chip
+pub fn padding(kind: ChipKind, has_avatar: bool, has_leading_icon: bool, has_trailing: bool) -> (f32, f32) {
+    let leading = if has_avatar {
+        ex::PADDING_LEADING_WITH_AVATAR
+    } else if has_leading_icon {
+        ex::PADDING_LEADING_WITH_LEADING_ICON
+    } else if kind == ChipKind::Input {
+        ex::INPUT_PADDING_LEADING
+    } else {
+        ex::FILTER_PADDING_LEADING
+    };
+    let trailing = if has_trailing {
+        ex::PADDING_TRAILING
+    } else if kind == ChipKind::Input {
+        ex::INPUT_PADDING_TRAILING
+    } else {
+        ex::FILTER_PADDING_TRAILING
+    };
+    (leading, trailing)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Colors {

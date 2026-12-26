@@ -18,12 +18,12 @@ use std::time::Instant;
 
 use gpui::{
     AnyElement, App, ClickEvent, DispatchPhase, ElementId, InteractiveElement, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent,
-    ParentElement, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, canvas, div, px,
+    ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, canvas, div, px,
 };
 
-use crate::core::motion::{Curve, TimedSpec, settle};
+use crate::core::motion::{TimedSpec, curve, settle};
 use crate::core::theme::ActiveTheme;
-use crate::core::tokens::{MotionKey, motion, scrim};
+use crate::core::tokens::{MotionKey, scrim};
 use crate::features::divider::Divider;
 use crate::features::icon_button::IconButton;
 use crate::shared::elevation::shadows;
@@ -133,9 +133,11 @@ impl RenderOnce for SideSheet {
             .h(px(HEADER_HEIGHT))
             .pl(px(if self.back.is_some() { ICON_SIDE_PADDING } else { SIDE_PADDING }))
             .pr(px(ICON_SIDE_PADDING));
+        let label = self.headline.clone();
         if let Some(f) = self.back {
             header = header.child(
                 IconButton::standard(child_id(&self.id, "back"), "arrow_back")
+                    .accessible_label("Back")
                     .content_color(ICON_COLOR)
                     .on_click(move |e, w, cx| f(e, w, cx)),
             );
@@ -145,11 +147,16 @@ impl RenderOnce for SideSheet {
         );
         if let Some(f) = self.on_dismiss.clone() {
             header = header.child(
-                IconButton::standard(child_id(&self.id, "close"), "close").content_color(ICON_COLOR).on_click(move |e, w, cx| f(e, w, cx)),
+                IconButton::standard(child_id(&self.id, "close"), "close")
+                    .accessible_label("Close")
+                    .content_color(ICON_COLOR)
+                    .on_click(move |e, w, cx| f(e, w, cx)),
             );
         }
         let mut sheet = div()
             .id(child_id(&self.id, "sheet"))
+            .role(Role::Dialog)
+            .aria_label(label)
             .flex()
             .flex_col()
             .flex_none()
@@ -189,8 +196,7 @@ impl RenderOnce for SideSheet {
                 .into_any_element();
         };
         let drag = window.use_keyed_state(child_id(&self.id, "drag"), cx, |_, _| SheetDrag::default());
-        let decel = Curve::Cubic(motion::EASING_LEGACY_DECELERATE_CUBIC_BEZIER);
-        let timed = TimedSpec::asymmetric(ENTER_MS, EXIT_MS, decel, decel);
+        let timed = TimedSpec::asymmetric(ENTER_MS, EXIT_MS, curve::LEGACY_DECELERATE, curve::LEGACY_ACCELERATE);
         let progress = style_presence(&self.id, open, MotionKey::DefaultSpatial, timed, window, cx);
         let focus = overlay::trap_focus(&self.id, progress.is_some(), window, cx);
         let Some(p) = progress else {
@@ -201,7 +207,7 @@ impl RenderOnce for SideSheet {
         let dismiss = self.on_dismiss.filter(|_| open);
         let margin = if self.detached { DETACHED_MARGIN } else { 0.0 };
         let hidden = self.width + margin;
-        let snap_spec = TimedSpec::symmetric(EXIT_MS, decel);
+        let snap_spec = TimedSpec::symmetric(EXIT_MS, curve::LEGACY_DECELERATE);
         let (drag_offset, tracking, moving) = drag.update(cx, |d, cx| {
             let moving = d.start_x.is_none()
                 && !d.away
@@ -213,19 +219,21 @@ impl RenderOnce for SideSheet {
         }
         if open {
             let start = drag.clone();
-            sheet = sheet.capture_any_mouse_down(move |e, _, cx| {
+            sheet = sheet.capture_any_mouse_down(move |e, window, cx| {
                 if e.button != MouseButton::Left {
                     return;
                 }
                 let now = cx.background_executor().now();
                 let x = f32::from(e.position.x);
-                start.update(cx, |d, _| {
+                start.update(cx, |d, cx| {
                     d.start_x = Some(x);
                     d.last_sample = Some((now, x));
                     d.velocity = 0.0;
                     d.dragging = false;
                     d.away = false;
+                    cx.notify();
                 });
+                window.refresh();
             });
         }
         sheet = overlay::focus_scope(sheet.occlude().shadow(shadows(MODAL_ELEVATION, theme.colors.shadow)), &focus, dismiss.clone());
@@ -240,13 +248,13 @@ impl RenderOnce for SideSheet {
                     |_, _, _| {},
                     move |_, _, window, _| {
                         let mv = mv.clone();
-                        window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
+                        window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
                             if phase != DispatchPhase::Bubble {
                                 return;
                             }
                             let now = cx.background_executor().now();
                             let x = f32::from(e.position.x);
-                            mv.update(cx, |d, cx| {
+                            let moved = mv.update(cx, |d, cx| {
                                 if let Some(start_x) = d.start_x {
                                     let delta = x - start_x;
                                     if delta > DRAG_SLOP {
@@ -262,9 +270,14 @@ impl RenderOnce for SideSheet {
                                         d.last_sample = Some((now, x));
                                         d.offset.snap(delta.clamp(0.0, hidden));
                                         cx.notify();
+                                        return true;
                                     }
                                 }
+                                false
                             });
+                            if moved {
+                                window.refresh();
+                            }
                         });
                         let (up, dismiss) = (up.clone(), dismiss.clone());
                         window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
@@ -280,6 +293,7 @@ impl RenderOnce for SideSheet {
                                 cx.notify();
                                 away
                             });
+                            window.refresh();
                             if away && let Some(f) = &dismiss {
                                 f(&ClickEvent::default(), window, cx);
                             }

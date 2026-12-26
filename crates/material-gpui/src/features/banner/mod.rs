@@ -1,5 +1,7 @@
 //! Material Banner: persistent inline notification bar with actions and smooth reveal
 //!
+//! Extended component originating from MD2 and Flutter Material (no official M3 component spec
+//! page); color roles and motion follow the active theme.
 //! Flutter reference: <https://github.com/flutter/flutter/blob/3.50.3/packages/flutter/lib/src/material/banner.dart>
 
 mod style;
@@ -78,9 +80,9 @@ impl RenderOnce for MaterialBanner {
             window.request_animation_frame();
         }
 
-        let mut top_row = div().flex().items_center().gap(px(CONTENT_GAP)).w_full();
+        let mut lead_and_msg = div().flex().flex_1().min_w(px(MESSAGE_MIN_WIDTH)).items_center().gap(px(CONTENT_GAP));
         if let Some(icon) = self.leading {
-            top_row = top_row.child(
+            lead_and_msg = lead_and_msg.child(
                 div()
                     .flex()
                     .flex_none()
@@ -92,7 +94,7 @@ impl RenderOnce for MaterialBanner {
                     .child(Icon::new(icon).size(LEADING_ICON_SIZE).color(theme.color(LEADING_FG))),
             );
         }
-        top_row = top_row
+        lead_and_msg = lead_and_msg
             .child(div().flex_1().min_w_0().text_color(theme.color(MESSAGE_COLOR)).typeset(TypeRole::BodyMedium, typo).child(self.message));
 
         let interactive_open = self.open;
@@ -113,7 +115,21 @@ impl RenderOnce for MaterialBanner {
             })
             .collect();
 
-        let actions_row = div().flex().justify_end().items_center().gap(px(ACTION_GAP)).children(action_buttons);
+        // Keep actions inline on wide desktop banners and wrap them right-aligned onto a second
+        // row when the banner is narrow
+        let mut content = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_x(px(CONTENT_GAP))
+            .gap_y(px(ACTION_GAP))
+            .px(px(HORIZONTAL_PADDING))
+            .py(px(VERTICAL_PADDING))
+            .child(lead_and_msg);
+        if !action_buttons.is_empty() {
+            content =
+                content.child(div().flex().flex_none().items_center().justify_end().gap(px(ACTION_GAP)).ml_auto().children(action_buttons));
+        }
         let inner = div()
             .relative()
             .flex()
@@ -121,17 +137,8 @@ impl RenderOnce for MaterialBanner {
             .flex_col()
             .w_full()
             .bg(theme.color(CONTAINER_COLOR))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(ACTION_GAP))
-                    .px(px(HORIZONTAL_PADDING))
-                    .pt(px(TOP_PADDING))
-                    .pb(px(BOTTOM_PADDING))
-                    .child(top_row)
-                    .child(actions_row),
-            )
+            .child(Divider::horizontal())
+            .child(content)
             .child(Divider::horizontal())
             .child(overlay::probe(&tracker, cx));
 

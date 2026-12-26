@@ -49,6 +49,11 @@ impl Badge {
         self.visible = visible;
         self
     }
+
+    /// Whether this badge carries a count or label rather than being a small dot
+    pub fn is_large(&self) -> bool {
+        self.label.is_some()
+    }
 }
 
 impl RenderOnce for Badge {
@@ -110,4 +115,16 @@ pub fn badged(anchor: impl IntoElement, badge: Badge) -> AnyElement {
         (LARGE_VERTICAL_OVERLAP - b::LARGE_SIZE, ANCHOR_SIZE - LARGE_HORIZONTAL_OFFSET)
     };
     div().relative().flex_none().child(anchor).child(div().absolute().top(px(top)).left(px(left)).child(badge)).into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn is_large_distinguishes_dot_from_labeled() {
+        assert!(!Badge::dot().is_large());
+        assert!(Badge::count(5).is_large());
+        assert!(Badge::label("NEW").is_large());
+    }
 }

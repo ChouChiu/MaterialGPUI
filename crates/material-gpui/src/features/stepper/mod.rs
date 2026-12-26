@@ -1,5 +1,7 @@
 //! Stepper: vertical and horizontal multi-step flow with animated body reveal
 //!
+//! Extended component originating from MD1/MD2 and Flutter Material (no official M3 component spec
+//! page); color roles and motion follow the active theme.
 //! Flutter reference: <https://github.com/flutter/flutter/blob/3.50.3/packages/flutter/lib/src/material/stepper.dart>
 
 mod style;
@@ -16,7 +18,7 @@ use crate::core::theme::ActiveTheme;
 use crate::core::tokens::{ColorRole, Corners, MotionKey, TypeRole};
 use crate::features::button::Button;
 use crate::shared::icon::Icon;
-use crate::shared::interaction::{ClickHandler, Surface, child_id, interactive};
+use crate::shared::interaction::{ClickHandler, Surface, a11y_disabled, child_id, interactive};
 use crate::shared::overlay;
 use crate::shared::text::Typeset;
 use crate::shared::tween::DualTrack;
@@ -144,7 +146,7 @@ impl Stepper {
 fn circle_badge(index: usize, active: bool, state: StepState, theme: &crate::core::theme::Theme) -> AnyElement {
     let (bg, fg) = match state {
         StepState::Error => (theme.color(ERROR_BG), theme.color(ERROR_FG)),
-        StepState::Disabled => (theme.color(INACTIVE_BG), theme.color(INACTIVE_FG).opacity(0.38)),
+        StepState::Disabled => (theme.color(INACTIVE_BG), theme.color(INACTIVE_FG).opacity(DISABLED_OPACITY)),
         _ if active || state == StepState::Complete => (theme.color(ACTIVE_BG), theme.color(ACTIVE_FG)),
         _ => (theme.color(INACTIVE_BG), theme.color(INACTIVE_FG)),
     };
@@ -197,29 +199,71 @@ impl RenderOnce for Stepper {
 
         match self.orientation {
             StepperOrientation::Horizontal => {
-                let mut bar = div().flex().items_center().w_full().gap(px(HORIZONTAL_HEADER_GAP));
+                struct HorizontalAnim {
+                    last_step: usize,
+                    fade: DualTrack,
+                }
+                let h_anim = window.use_keyed_state(child_id(&self.id, "h-body-anim"), cx, |_, _| HorizontalAnim {
+                    last_step: current,
+                    fade: DualTrack::at(1.0),
+                });
+                let (body_t, moving) = h_anim.update(cx, |s, cx| {
+                    if s.last_step != current {
+                        s.last_step = current;
+                        s.fade.snap(0.0);
+                    }
+                    let m = s.fade.advance(style, 1.0, MotionKey::FastEffects, settle::FADE, spec, cx);
+                    (s.fade.value().clamp(0.0, 1.0), m)
+                });
+                if moving {
+                    window.request_animation_frame();
+                }
+
+                let mut bar = div().flex().items_center().w_full().min_w_0().gap(px(HORIZONTAL_HEADER_GAP));
                 let mut active_content: Option<AnyElement> = None;
                 for (i, step) in self.steps.into_iter().enumerate() {
                     let active = i == current;
                     let disabled = step.state == StepState::Disabled;
+                    let is_error = step.state == StepState::Error;
                     if active {
                         active_content = step.content;
                     }
+                    let title_color = if is_error {
+                        theme.color(ERROR_BG)
+                    } else if disabled {
+                        theme.color(TITLE_COLOR).opacity(DISABLED_OPACITY)
+                    } else {
+                        theme.color(TITLE_COLOR)
+                    };
+                    let subtitle_color = if is_error {
+                        theme.color(ERROR_BG)
+                    } else if disabled {
+                        theme.color(SUBTITLE_COLOR).opacity(DISABLED_OPACITY)
+                    } else {
+                        theme.color(SUBTITLE_COLOR)
+                    };
                     let head_id = child_id(&self.id, format!("hstep-{i}"));
-                    let mut text_col = div().flex().flex_col().child(
+                    let title_label = step.title.clone();
+                    let mut text_col = div().flex().flex_col().min_w_0().child(
                         div()
-                            .text_color(if disabled { theme.color(TITLE_COLOR).opacity(0.38) } else { theme.color(TITLE_COLOR) })
+                            .text_color(title_color)
                             .typeset(if active { TypeRole::TitleSmall } else { TypeRole::BodyMedium }, typo)
+                            .whitespace_nowrap()
+                            .truncate()
                             .child(step.title),
                     );
                     if let Some(sub) = step.subtitle {
-                        text_col =
-                            text_col.child(div().text_color(theme.color(SUBTITLE_COLOR)).typeset(TypeRole::BodySmall, typo).child(sub));
+                        text_col = text_col.child(
+                            div().text_color(subtitle_color).typeset(TypeRole::BodySmall, typo).whitespace_nowrap().truncate().child(sub),
+                        );
                     }
                     let mut head = div()
                         .id(head_id.clone())
+                        .role(gpui::Role::Button)
+                        .aria_label(title_label)
                         .flex()
                         .items_center()
+                        .min_w_0()
                         .gap(px(HEADER_GAP))
                         .h(px(HEADER_HEIGHT))
                         .px(px(HEADER_PADDING))
@@ -240,6 +284,9 @@ impl RenderOnce for Stepper {
                         };
                         bar = bar.child(interactive(head, head_id, surface, window, cx));
                     } else {
+                        if disabled {
+                            head = a11y_disabled(head);
+                        }
                         bar = bar.child(head);
                     }
                     if i + 1 < count {
@@ -255,13 +302,14 @@ impl RenderOnce for Stepper {
                     .w_full()
                     .gap(px(HEADER_GAP))
                     .child(bar)
-                    .child(div().px(px(HEADER_PADDING)).children(active_content).children(controls))
+                    .child(div().px(px(HEADER_PADDING)).opacity(body_t).children(active_content).children(controls))
             }
             StepperOrientation::Vertical => {
                 let mut col = div().id(self.id.clone()).flex().flex_col().w_full();
                 for (i, step) in self.steps.into_iter().enumerate() {
                     let active = i == current;
                     let disabled = step.state == StepState::Disabled;
+                    let is_error = step.state == StepState::Error;
                     let anim = window.use_keyed_state(child_id(&self.id, format!("vstep-anim-{i}")), cx, |_, _| {
                         DualTrack::at(if active { 1.0 } else { 0.0 })
                     });
@@ -272,19 +320,35 @@ impl RenderOnce for Stepper {
                     }
                     let t = anim.read(cx).value().clamp(0.0, 1.0);
 
+                    let title_color = if is_error {
+                        theme.color(ERROR_BG)
+                    } else if disabled {
+                        theme.color(TITLE_COLOR).opacity(DISABLED_OPACITY)
+                    } else {
+                        theme.color(TITLE_COLOR)
+                    };
+                    let subtitle_color = if is_error {
+                        theme.color(ERROR_BG)
+                    } else if disabled {
+                        theme.color(SUBTITLE_COLOR).opacity(DISABLED_OPACITY)
+                    } else {
+                        theme.color(SUBTITLE_COLOR)
+                    };
                     let head_id = child_id(&self.id, format!("vstep-{i}"));
-                    let mut title_col = div().flex().flex_col().child(
+                    let title_label = step.title.clone();
+                    let mut title_col = div().flex().flex_col().min_w_0().child(
                         div()
-                            .text_color(if disabled { theme.color(TITLE_COLOR).opacity(0.38) } else { theme.color(TITLE_COLOR) })
+                            .text_color(title_color)
                             .typeset(if active { TypeRole::TitleSmall } else { TypeRole::BodyMedium }, typo)
                             .child(step.title),
                     );
                     if let Some(sub) = step.subtitle {
-                        title_col =
-                            title_col.child(div().text_color(theme.color(SUBTITLE_COLOR)).typeset(TypeRole::BodySmall, typo).child(sub));
+                        title_col = title_col.child(div().text_color(subtitle_color).typeset(TypeRole::BodySmall, typo).child(sub));
                     }
                     let mut head = div()
                         .id(head_id.clone())
+                        .role(gpui::Role::Button)
+                        .aria_label(title_label)
                         .flex()
                         .items_center()
                         .gap(px(HEADER_GAP))
@@ -297,7 +361,7 @@ impl RenderOnce for Stepper {
                         let surface = Surface {
                             style,
                             layer: theme.color(TITLE_COLOR),
-                            corners: Corners::all(8.0),
+                            corners: HEADER_CORNERS,
                             pressed: None,
                             height: HEADER_HEIGHT,
                             disabled: false,
@@ -307,6 +371,9 @@ impl RenderOnce for Stepper {
                         };
                         col = col.child(interactive(head, head_id, surface, window, cx));
                     } else {
+                        if disabled {
+                            head = a11y_disabled(head);
+                        }
                         col = col.child(head);
                     }
 
@@ -386,5 +453,17 @@ impl RenderOnce for Stepper {
                 col
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stepper_style_constants_are_defined_in_style_module() {
+        assert_eq!(DISABLED_OPACITY, 0.38);
+        assert_eq!(HEADER_CORNERS, Corners::all(8.0));
+        assert_eq!(ERROR_BG, ColorRole::Error);
     }
 }

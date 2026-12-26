@@ -115,15 +115,24 @@ pub fn colors(theme: &Theme, variant: IconButtonVariant, selected: Option<bool>,
         },
     };
     if disabled {
-        let (role, opacity) = match variant {
-            IconButtonVariant::Standard => (standard::DISABLED_COLOR, standard::DISABLED_OPACITY),
-            IconButtonVariant::Filled => (filled::DISABLED_COLOR, filled::DISABLED_OPACITY),
-            IconButtonVariant::Tonal => (tonal::DISABLED_COLOR, tonal::DISABLED_OPACITY),
-            IconButtonVariant::Outlined => (outlined::DISABLED_COLOR, outlined::DISABLED_OPACITY),
+        let (container_role, container_opacity, role, opacity) = match variant {
+            IconButtonVariant::Standard => (ColorRole::OnSurface, 0.0, standard::DISABLED_COLOR, standard::DISABLED_OPACITY),
+            IconButtonVariant::Filled => {
+                (filled::DISABLED_CONTAINER_COLOR, filled::DISABLED_CONTAINER_OPACITY, filled::DISABLED_COLOR, filled::DISABLED_OPACITY)
+            }
+            IconButtonVariant::Tonal => {
+                (tonal::DISABLED_CONTAINER_COLOR, tonal::DISABLED_CONTAINER_OPACITY, tonal::DISABLED_COLOR, tonal::DISABLED_OPACITY)
+            }
+            IconButtonVariant::Outlined => (
+                outlined::SELECTED_DISABLED_CONTAINER_COLOR,
+                outlined::SELECTED_DISABLED_CONTAINER_OPACITY,
+                outlined::DISABLED_COLOR,
+                outlined::DISABLED_OPACITY,
+            ),
         };
         out.content = c(role).opacity(opacity);
         if out.container.a > 0.0 {
-            out.container = c(filled::DISABLED_CONTAINER_COLOR).opacity(filled::DISABLED_CONTAINER_OPACITY);
+            out.container = c(container_role).opacity(container_opacity);
         }
         out.outline = out.outline.map(|_| c(outlined::DISABLED_OUTLINE_COLOR));
     }

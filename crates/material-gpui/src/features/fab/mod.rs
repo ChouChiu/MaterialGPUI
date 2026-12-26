@@ -20,7 +20,7 @@ use crate::core::motion::{TimedSpec, curve, settle};
 use crate::core::style::DesignStyle;
 use crate::core::theme::{ActiveTheme, Theme};
 use crate::core::tokens::{ColorRole, MotionKey, ShapeKey, fab_menu_baseline as menu};
-use crate::shared::elevation::{self, Elevation};
+use crate::shared::elevation::Elevation;
 use crate::shared::geometry::lerp_corners;
 use crate::shared::icon::{Icon, IconName, symbol};
 use crate::shared::interaction::{ClickHandler, Surface, child_id, interactive, use_state};
@@ -431,7 +431,6 @@ impl RenderOnce for FabMenu {
                     .bg(item_bg)
                     .text_color(item_fg)
                     .typeset(menu::ITEM_LABEL_TEXT, &typography)
-                    .shadow(elevation::shadows(menu::ITEM_CONTAINER_ELEVATION, shadow))
                     .child(Icon::new(item.icon).size(menu::ITEM_ICON_SIZE))
                     .child(item.label);
                 // Items on their way out are no longer actions

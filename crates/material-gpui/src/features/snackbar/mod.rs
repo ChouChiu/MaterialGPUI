@@ -6,8 +6,10 @@
 //! for one line and 68 dp for two, 344 to 672 dp wide, with body medium text 16 dp from the
 //! start, an optional inverse primary text action and an optional close button. A long action
 //! moves to its own line under the text. It appears 16 dp above the window's bottom edge (or an
-//! offset the app gives, such as above a navigation bar), fading in and growing from 80% on
-//! the fast effects spring, and calls [`Snackbar::on_dismiss`] after its timeout, if it has one
+//! offset the app gives, such as above a navigation bar), fading in and growing on the fast
+//! effects spring in `M3e` or Flutter's 250 ms timed curve in `Md3`. Open snackbars support
+//! horizontal swipe-to-dismiss, auto-dismiss timeouts that pause while hovered, and FIFO
+//! sequencing through [`SnackbarQueue`]
 
 mod style;
 
@@ -231,6 +233,7 @@ impl RenderOnce for Snackbar {
         let theme = cx.theme().clone();
         let typo = &theme.typography;
         let two_lines = self.long_action;
+        let has_close = self.close && self.on_dismiss.is_some();
         let dismiss = self.on_dismiss.filter(|_| self.open);
         let mut bar = div()
             .id(child_id(&self.id, "bar"))
@@ -241,7 +244,7 @@ impl RenderOnce for Snackbar {
             .max_w(px(MAX_WIDTH))
             .min_h(px(if two_lines { tk::LARGE_CONTAINER_HEIGHT } else { tk::CONTAINER_HEIGHT }))
             .pl(px(START_PADDING))
-            .pr(px(if self.close && dismiss.is_some() { END_PADDING_WITH_CLOSE } else { END_PADDING }))
+            .pr(px(if has_close { END_PADDING_WITH_CLOSE } else { END_PADDING }))
             .rounded(px(tk::CONTAINER_SHAPE.corners().top_start))
             .bg(theme.color(tk::CONTAINER_COLOR))
             .shadow(shadows(tk::CONTAINER_ELEVATION, theme.colors.shadow))
@@ -270,7 +273,7 @@ impl RenderOnce for Snackbar {
             && let Some(timeout) = self.timeout
         {
             let timer_hover = timer.clone();
-            bar = bar.on_hover(move |hovered, _, cx| {
+            bar = bar.on_hover(move |hovered, window, cx| {
                 let now = cx.background_executor().now();
                 timer_hover.update(cx, |s, cx| {
                     s.hovered = *hovered;
@@ -285,6 +288,9 @@ impl RenderOnce for Snackbar {
                         cx.notify();
                     }
                 });
+                if !*hovered {
+                    window.refresh();
+                }
             });
         }
         let message = div()
@@ -294,17 +300,24 @@ impl RenderOnce for Snackbar {
             .text_color(theme.color(tk::SUPPORTING_TEXT_COLOR))
             .typeset(tk::SUPPORTING_TEXT_FONT, typo)
             .child(self.message);
-        let action = self.action.filter(|_| self.open).map(|(label, f)| {
-            Button::new(child_id(&self.id, "action"), label, ButtonVariant::Text)
+        let action = self.action.map(|(label, f)| {
+            let mut b = Button::new(child_id(&self.id, "action"), label, ButtonVariant::Text)
                 .content_color(tk::ACTION_LABEL_TEXT_COLOR)
-                .on_click(move |e, w, cx| f(e, w, cx))
+                .disabled(!self.open);
+            if self.open {
+                b = b.on_click(move |e, w, cx| f(e, w, cx));
+            }
+            b
         });
-        let close = (self.close && dismiss.is_some()).then(|| {
-            let f = dismiss.clone().expect("checked");
-            IconButton::standard(child_id(&self.id, "close"), "close")
+        let close = has_close.then(|| {
+            let mut b = IconButton::standard(child_id(&self.id, "close"), "close")
                 .accessible_label("Dismiss")
                 .content_color(tk::ICON_COLOR)
-                .on_click(move |e, w, cx| f(e, w, cx))
+                .disabled(!self.open);
+            if let Some(f) = dismiss.clone() {
+                b = b.on_click(move |e, w, cx| f(e, w, cx));
+            }
+            b
         });
         if two_lines {
             bar = bar
@@ -316,13 +329,10 @@ impl RenderOnce for Snackbar {
         }
         let viewport = window.viewport_size();
         let mut place = div()
-            .absolute()
-            .left_0()
+            .relative()
             .w(viewport.width)
-            .top(viewport.height - px(self.bottom) - px(if two_lines { tk::LARGE_CONTAINER_HEIGHT } else { tk::CONTAINER_HEIGHT }))
-            .flex()
-            .justify_center()
-            .child(bar);
+            .h(viewport.height)
+            .child(div().absolute().left_0().right_0().bottom(px(self.bottom)).flex().justify_center().child(bar));
         if tracking {
             let (mv, up, on_dismiss) = (swipe.clone(), swipe.clone(), dismiss.clone());
             place = place.child(

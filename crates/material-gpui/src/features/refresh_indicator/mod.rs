@@ -1,5 +1,6 @@
 //! Refresh Indicator: pull-to-refresh container with floating M3 / M3E indicator
 //!
+//! Spec: <https://m3.material.io/components/loading-indicator/guidelines>
 //! Flutter reference: <https://github.com/flutter/flutter/blob/3.50.3/packages/flutter/lib/src/material/refresh_indicator.dart>
 
 mod style;
@@ -106,29 +107,39 @@ impl RenderOnce for RefreshIndicator {
         let progress = (pull / TRIGGER_PULL).clamp(0.0, 1.0);
         if progress > 0.01 || self.refreshing {
             let top = REST_TOP + (ACTIVE_TOP - REST_TOP) * progress + (pull - TRIGGER_PULL).max(0.0) * 0.35;
-            let spinner: AnyElement = if self.refreshing {
-                if style.is_expressive() {
-                    LoadingIndicator::new(child_id(&self.id, "loading")).accessible_label("Refreshing").into_any_element()
-                } else {
-                    CircularProgress::new(child_id(&self.id, "spinner")).accessible_label("Refreshing").into_any_element()
+            let indicator: AnyElement = if style.is_expressive() {
+                let mut loading = LoadingIndicator::new(child_id(&self.id, "loading"))
+                    .contained(true)
+                    .accessible_label(if self.refreshing { "Refreshing" } else { "Pull to refresh" });
+                if !self.refreshing {
+                    loading = loading.progress(progress);
                 }
+                div()
+                    .rounded_full()
+                    .shadow(shadows(ELEVATION, theme.colors.shadow))
+                    .opacity(progress.min(1.0))
+                    .child(loading)
+                    .into_any_element()
             } else {
-                CircularProgress::new(child_id(&self.id, "pull-ring"))
-                    .accessible_label("Pull to refresh")
-                    .value(progress * 0.85)
+                let mut spinner = CircularProgress::new(child_id(&self.id, if self.refreshing { "spinner" } else { "pull-ring" }))
+                    .size(SPINNER_SIZE)
+                    .accessible_label(if self.refreshing { "Refreshing" } else { "Pull to refresh" });
+                if !self.refreshing {
+                    spinner = spinner.value(progress * 0.85);
+                }
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .size(px(INDICATOR_SIZE))
+                    .rounded_full()
+                    .bg(theme.color(CONTAINER_COLOR))
+                    .shadow(shadows(ELEVATION, theme.colors.shadow))
+                    .opacity(progress.min(1.0))
+                    .child(spinner)
                     .into_any_element()
             };
-            let pill = div()
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(px(INDICATOR_SIZE))
-                .rounded_full()
-                .bg(theme.color(CONTAINER_COLOR))
-                .shadow(shadows(ELEVATION, theme.colors.shadow))
-                .opacity(progress.min(1.0))
-                .child(spinner);
-            root = root.child(div().absolute().left_0().right_0().top(px(top)).flex().justify_center().child(pill));
+            root = root.child(div().absolute().left_0().right_0().top(px(top)).flex().justify_center().child(indicator));
         }
 
         if tracking {

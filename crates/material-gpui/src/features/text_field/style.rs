@@ -20,6 +20,8 @@ pub const AFFIX_SPACE: f32 = 2.0;
 pub const TRAILING_ACTION_SIZE: f32 = crate::core::tokens::icon_button_small::CONTAINER_HEIGHT;
 /// Flutter `input_decorator.dart` `_kTransitionDuration`
 pub(super) const LABEL_TRANSITION_MS: f32 = 167.0;
+pub(super) const CTX_OPEN_MS: f32 = 150.0;
+pub(super) const CTX_CLOSE_MS: f32 = 100.0;
 
 /// Colors of a text field in one state
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -1,5 +1,7 @@
 //! Data Table: sortable columns, selectable rows with tri-state header checkbox and pagination
 //!
+//! Extended component originating from MD2 and Flutter Material (no official M3 component spec
+//! page); color roles and motion follow the active theme.
 //! Flutter reference: <https://github.com/flutter/flutter/blob/3.50.3/packages/flutter/lib/src/material/data_table.dart>
 
 mod style;
@@ -237,7 +239,8 @@ impl RenderOnce for DataTable {
             CheckState::Indeterminate
         };
 
-        let mut header = div().flex().items_center().w_full().min_h(px(HEADER_HEIGHT));
+        let mut header =
+            div().id(child_id(&self.id, "header")).role(gpui::Role::Row).flex().items_center().w_full().min_h(px(HEADER_HEIGHT));
         if self.selectable {
             let next_all = all_state != CheckState::Checked;
             let mut cb = Checkbox::new(child_id(&self.id, "select-all"), all_state).accessible_label("Select all rows");
@@ -259,6 +262,8 @@ impl RenderOnce for DataTable {
             let col_id = child_id(&self.id, format!("col-{i}"));
             let mut cell = div()
                 .id(col_id.clone())
+                .role(gpui::Role::ColumnHeader)
+                .aria_label(col.label.clone())
                 .flex()
                 .flex_1()
                 .min_w(px(col.min_width))
@@ -305,10 +310,10 @@ impl RenderOnce for DataTable {
         let outer_r = CONTAINER_SHAPE.corners().top_start;
         for (r_idx, row) in self.rows.into_iter().enumerate() {
             let row_id = child_id(&self.id, format!("row-{r_idx}"));
-            let bg = if row.selected { theme.color(SELECTED_ROW_COLOR).opacity(0.45) } else { gpui::transparent_black() };
+            let bg = if row.selected { theme.color(SELECTED_ROW_COLOR).opacity(SELECTED_ROW_OPACITY) } else { gpui::transparent_black() };
             let is_last_without_footer = !has_pagination && r_idx + 1 == row_count;
             let row_corners = if is_last_without_footer { Corners::new(0.0, 0.0, outer_r, outer_r) } else { Corners::all(0.0) };
-            let mut line = div().id(row_id.clone()).flex().items_center().w_full().min_h(px(ROW_HEIGHT)).bg(bg);
+            let mut line = div().id(row_id.clone()).role(gpui::Role::Row).flex().items_center().w_full().min_h(px(ROW_HEIGHT)).bg(bg);
             if self.selectable {
                 let next = !row.selected;
                 let mut cb = Checkbox::checked(child_id(&row_id, "cb"), row.selected).accessible_label(format!("Select row {}", r_idx + 1));
@@ -320,6 +325,8 @@ impl RenderOnce for DataTable {
             for (c_idx, cell) in row.cells.into_iter().enumerate() {
                 let (numeric, min_w) = self.columns.get(c_idx).map_or((false, DEFAULT_COL_MIN_WIDTH), |c| (c.numeric, c.min_width));
                 let mut box_ = div()
+                    .id(child_id(&row_id, format!("cell-{c_idx}")))
+                    .role(gpui::Role::Cell)
                     .flex()
                     .flex_1()
                     .min_w(px(min_w))
@@ -363,6 +370,7 @@ impl RenderOnce for DataTable {
 
         let mut table = div()
             .id(self.id.clone())
+            .role(gpui::Role::Table)
             .relative()
             .flex()
             .flex_col()

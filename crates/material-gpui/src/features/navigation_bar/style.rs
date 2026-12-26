@@ -5,7 +5,6 @@ use crate::core::tokens::{ColorRole, navigation_bar as bar};
 use gpui::Hsla;
 
 /// Baseline bar measurements from the spec, the token set carries the expressive ones
-pub const BASELINE_HEIGHT: f32 = 80.0;
 pub const BASELINE_INDICATOR_WIDTH: f32 = 64.0;
 pub const BASELINE_ACTIVE_LABEL: ColorRole = ColorRole::OnSurface;
 /// How far a large badge reaches past the icon's end in a horizontal item

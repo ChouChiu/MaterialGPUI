@@ -1,6 +1,5 @@
 //! Sizes, colors and shapes of the tabs, per variant and design style
 
-pub const SECONDARY_INDICATOR_HEIGHT: f32 = 2.0;
 pub const MIN_INDICATOR_WIDTH: f32 = 24.0;
 pub const TAB_PADDING: f32 = 16.0;
 pub const SCROLLABLE_MIN_WIDTH: f32 = 90.0;

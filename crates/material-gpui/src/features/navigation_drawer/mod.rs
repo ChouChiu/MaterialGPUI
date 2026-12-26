@@ -41,6 +41,8 @@ struct DrawerDrag {
     velocity: f32,
     dragging: bool,
     away: bool,
+    /// A drag just ended; the click GPUI sends for that release must not select a destination
+    swallow_click: bool,
 }
 
 enum Entry {
@@ -97,7 +99,7 @@ impl NavigationDrawer {
         self
     }
 
-    fn sheet(self, modal: bool, window: &mut Window, cx: &mut App) -> gpui::Stateful<gpui::Div> {
+    fn sheet(self, modal: bool, drag: Option<gpui::Entity<DrawerDrag>>, window: &mut Window, cx: &mut App) -> gpui::Stateful<gpui::Div> {
         let theme = cx.theme().clone();
         let style = theme.style;
         let typo = &theme.typography;
@@ -110,6 +112,7 @@ impl NavigationDrawer {
             .flex_none()
             .w(px(tk::CONTAINER_WIDTH))
             .h_full()
+            .overflow_y_scroll()
             .px(px(SIDE_PADDING))
             .py(px(SIDE_PADDING))
             .bg(theme.color(if modal { tk::MODAL_CONTAINER_COLOR } else { tk::STANDARD_CONTAINER_COLOR }));
@@ -131,6 +134,7 @@ impl NavigationDrawer {
                     col = col.child(
                         div()
                             .flex()
+                            .flex_none()
                             .items_center()
                             .h(px(HEADLINE_HEIGHT))
                             .pl(px(HEADLINE_START))
@@ -139,7 +143,9 @@ impl NavigationDrawer {
                             .child(t),
                     )
                 }
-                Entry::Divider => col = col.child(div().px(px(ITEM_START)).py(px(DIVIDER_VERTICAL_SPACE)).child(Divider::horizontal())),
+                Entry::Divider => {
+                    col = col.child(div().flex_none().px(px(ITEM_START)).py(px(DIVIDER_VERTICAL_SPACE)).child(Divider::horizontal()))
+                }
                 Entry::Item(d, trailing) => {
                     let i = index;
                     index += 1;
@@ -154,6 +160,7 @@ impl NavigationDrawer {
                         .aria_label(d.label.clone())
                         .aria_selected(active)
                         .flex()
+                        .flex_none()
                         .items_center()
                         .w_full()
                         .h(px(tk::ACTIVE_INDICATOR_HEIGHT))
@@ -172,20 +179,31 @@ impl NavigationDrawer {
                     }
                     if let Some(f) = self.on_select.clone() {
                         let handles = handles.clone();
-                        row = row.cursor_pointer().on_click(move |_, w, cx| f(i, w, cx)).on_key_down(move |e, w, cx| {
-                            if e.keystroke.modifiers.modified() || handles.len() <= 1 {
-                                return;
-                            }
-                            let next = match e.keystroke.key.as_str() {
-                                "up" => (i + handles.len() - 1) % handles.len(),
-                                "down" => (i + 1) % handles.len(),
-                                "home" => 0,
-                                "end" => handles.len() - 1,
-                                _ => return,
-                            };
-                            w.focus(&handles[next], cx);
-                            cx.stop_propagation();
-                        });
+                        let drag = drag.clone();
+                        row = row
+                            .cursor_pointer()
+                            .on_click(move |_, w, cx| {
+                                if let Some(d) = &drag
+                                    && d.update(cx, |d, _| std::mem::take(&mut d.swallow_click))
+                                {
+                                    return;
+                                }
+                                f(i, w, cx);
+                            })
+                            .on_key_down(move |e, w, cx| {
+                                if e.keystroke.modifiers.modified() || handles.len() <= 1 {
+                                    return;
+                                }
+                                let next = match e.keystroke.key.as_str() {
+                                    "up" => (i + handles.len() - 1) % handles.len(),
+                                    "down" => (i + 1) % handles.len(),
+                                    "home" => 0,
+                                    "end" => handles.len() - 1,
+                                    _ => return,
+                                };
+                                w.focus(&handles[next], cx);
+                                cx.stop_propagation();
+                            });
                     }
                     let surface = Surface {
                         style,
@@ -208,7 +226,7 @@ impl NavigationDrawer {
 
 impl RenderOnce for NavigationDrawer {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Some(open) = self.modal else { return self.sheet(false, window, cx).into_any_element() };
+        let Some(open) = self.modal else { return self.sheet(false, None, window, cx).into_any_element() };
         let drag = window.use_keyed_state(child_id(&self.id, "drag"), cx, |_, _| DrawerDrag::default());
         let timed = TimedSpec::symmetric(SETTLE_MS, curve::FAST_OUT_SLOW_IN);
         let progress = style_presence(&self.id, open, MotionKey::DefaultSpatial, timed, window, cx);
@@ -231,7 +249,7 @@ impl RenderOnce for NavigationDrawer {
         }
         let drag_fade = (1.0 - drag_offset / width).clamp(0.0, 1.0);
         let scrim_color = cx.theme().color(scrim::CONTAINER_COLOR).opacity(scrim::CONTAINER_OPACITY * p.clamp(0.0, 1.0) * drag_fade);
-        let mut sheet_el = self.sheet(true, window, cx);
+        let mut sheet_el = self.sheet(true, Some(drag.clone()), window, cx);
         if open {
             let start = drag.clone();
             sheet_el = sheet_el.capture_any_mouse_down(move |e, _, cx| {
@@ -246,6 +264,7 @@ impl RenderOnce for NavigationDrawer {
                     d.velocity = 0.0;
                     d.dragging = false;
                     d.away = false;
+                    d.swallow_click = false;
                 });
             });
         }
@@ -293,9 +312,14 @@ impl RenderOnce for NavigationDrawer {
                             let away = up.update(cx, |d, cx| {
                                 d.start_x = None;
                                 d.last_sample = None;
-                                let away = d.dragging && (d.offset.value() > width * DISMISS_FRACTION || d.velocity >= MIN_FLING_VELOCITY);
+                                let was_dragging = d.dragging;
+                                let away =
+                                    was_dragging && (d.offset.value() > width * DISMISS_FRACTION || d.velocity >= MIN_FLING_VELOCITY);
                                 d.dragging = false;
                                 d.away = away;
+                                if was_dragging {
+                                    d.swallow_click = true;
+                                }
                                 cx.notify();
                                 away
                             });

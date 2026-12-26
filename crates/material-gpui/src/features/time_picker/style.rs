@@ -22,3 +22,5 @@ pub const ACTIONS_SIDE_PADDING: f32 = 12.0;
 pub const ACTIONS_BOTTOM: f32 = PADDING - 4.0;
 /// Flutter `time_picker.dart` dial hand transition duration in ms
 pub(super) const DIAL_ANIM_MS: f32 = 200.0;
+/// M3 dial handle center dot diameter for non-5-minute selections
+pub(super) const HANDLE_DOT_SIZE: f32 = 4.0;

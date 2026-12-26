@@ -10,7 +10,9 @@
 //! gap is drawn as a divider. [`DropdownMenu`] attaches a menu below its trigger in a popup that
 //! closes on a click outside, and expands from the trigger's edge as it opens, as the menus
 //! guidelines ask: <https://m3.material.io/components/menus/guidelines>
-//! Keyboard navigation and panel timing follow Flutter's animated MenuAnchor:
+//! [`MenuBar`] provides a horizontal desktop menu bar with hover-switching while open, and
+//! [`MenuItem::submenu`] attaches cascading submenus. Open/close motion uses the M3 Expressive
+//! `FastSpatial` spring in `M3e` and Flutter's timed `MenuAnchor` curves in `Md3`:
 //! <https://github.com/flutter/flutter/blob/stable/packages/flutter/lib/src/material/menu_anchor.dart>
 
 mod menubar;
@@ -24,13 +26,13 @@ use gpui::{
 };
 
 use crate::core::theme::ActiveTheme;
-use crate::core::tokens::{ShapeKey, menu as base, segmented_menu as seg};
+use crate::core::tokens::{MotionKey, ShapeKey, menu as base, segmented_menu as seg};
 use crate::features::divider::Divider;
 use crate::shared::elevation::shadows;
 use crate::shared::icon::{Icon, IconName};
-use crate::shared::interaction::{ClickHandler, Surface, child_id, interactive, round, use_state};
+use crate::shared::interaction::{ClickHandler, Surface, a11y_disabled, child_id, interactive, round, use_state};
 use crate::shared::overlay;
-use crate::shared::presence::{Timeline, timed_presence};
+use crate::shared::presence::style_presence;
 use crate::shared::text::Typeset;
 
 pub use menubar::{MenuBar, MenuBarItem};
@@ -133,13 +135,13 @@ pub struct Menu {
     colors: MenuColors,
     width: Option<f32>,
     pub(super) interactive: bool,
-    pub(super) timeline: Option<Timeline>,
+    pub(super) progress: Option<f32>,
     depth: usize,
 }
 
 impl Menu {
     pub fn new(id: impl Into<ElementId>) -> Self {
-        Self { id: id.into(), entries: Vec::new(), colors: MenuColors::Standard, width: None, interactive: true, timeline: None, depth: 0 }
+        Self { id: id.into(), entries: Vec::new(), colors: MenuColors::Standard, width: None, interactive: true, progress: None, depth: 0 }
     }
 
     pub fn item(mut self, item: MenuItem) -> Self {
@@ -243,6 +245,9 @@ fn item_element(
     let corners = if expressive { item_corners(index.0, index.1, item.selected || sub_open) } else { ShapeKey::CornerNone.corners() };
     let pressed = expressive.then(|| seg::ITEM_SELECTED_SHAPE.corners());
     if item.disabled || !interactive_items {
+        if item.disabled && interactive_items {
+            row = a11y_disabled(row);
+        }
         return round(row, corners).into_any_element();
     }
     if has_submenu {
@@ -323,12 +328,13 @@ fn item_element(
         window.request_animation_frame();
     }
     let mut wrap = hover_wrap.child(row_el).child(overlay::probe(&tracker, cx));
-    let sub_shown = timed_presence(&child_id(&item_id, "sub-presence"), sub_open, OPEN_MS, CLOSE_MS, window, cx);
-    if let (Some(t), Some(bounds)) = (sub_shown, anchor_bounds) {
-        let (_, sub_opacity) = panel_motion(t);
+    let sub_focus = overlay::trap_focus(&child_id(&item_id, "sub-focus"), sub_open && anchor_bounds.is_some(), window, cx);
+    let sub_shown = style_presence(&child_id(&item_id, "sub-presence"), sub_open, MotionKey::FastSpatial, MENU_TIMED, window, cx);
+    if let (Some(p), Some(bounds)) = (sub_shown, anchor_bounds) {
+        let (_, sub_opacity) = panel_motion(p, sub_open);
         sub.depth = depth + 1;
         sub.interactive = sub_open;
-        sub.timeline = Some(t);
+        sub.progress = Some(p);
         let open_left = f32::from(bounds.right()) + MAX_WIDTH > f32::from(window.viewport_size().width);
         let (corner, anchor, dx) = if open_left {
             (Anchor::TopLeft, Anchor::TopRight, -SUBMENU_OFFSET)
@@ -336,21 +342,35 @@ fn item_element(
             (Anchor::TopRight, Anchor::TopLeft, SUBMENU_OFFSET)
         };
         let st_close = sub_state.clone();
-        let sub_popup = div()
-            .id(child_id(&item_id, "sub-popup"))
-            .occlude()
-            .opacity(sub_opacity)
-            .on_key_down(move |e, window, cx| {
-                if !e.keystroke.modifiers.modified() && matches!(e.keystroke.key.as_str(), "left" | "escape") {
-                    st_close.update(cx, |s, cx| {
-                        s.open = None;
-                        cx.notify();
-                    });
-                    window.refresh();
+        let dismiss_sub: ClickHandler = Rc::new(move |_, window, cx| {
+            st_close.update(cx, |s, cx| {
+                s.open = None;
+                cx.notify();
+            });
+            window.refresh();
+        });
+        let mut sub_popup = div().id(child_id(&item_id, "sub-popup")).opacity(sub_opacity).child(*sub);
+        if sub_open {
+            let scope = sub_focus.clone();
+            let st_left = sub_state.clone();
+            sub_popup = overlay::focus_scope(sub_popup.occlude(), &sub_focus, Some(dismiss_sub)).on_key_down(move |e, window, cx| {
+                if !e.keystroke.modifiers.modified() {
+                    match e.keystroke.key.as_str() {
+                        "up" => overlay::step_focus(&scope, false, window, cx),
+                        "down" => overlay::step_focus(&scope, true, window, cx),
+                        "left" => {
+                            st_left.update(cx, |s, cx| {
+                                s.open = None;
+                                cx.notify();
+                            });
+                            window.refresh();
+                        }
+                        _ => return,
+                    }
                     cx.stop_propagation();
                 }
-            })
-            .child(*sub);
+            });
+        }
         wrap = wrap.child(overlay::popup_with_priority(
             bounds,
             corner,
@@ -414,7 +434,7 @@ impl RenderOnce for Menu {
             }
             let mut i = 0;
             for e in group {
-                let opacity = self.timeline.map_or(1.0, |t| entry_opacity(t, ordinal, total));
+                let opacity = self.progress.map_or(1.0, |p| entry_opacity(p, self.interactive, ordinal, total));
                 ordinal += 1;
                 match e {
                     Entry::Item(item) => {
@@ -484,9 +504,9 @@ impl RenderOnce for DropdownMenu {
             window.request_animation_frame();
         }
         let focus = overlay::trap_focus(&self.id, self.open && self.menu.is_some() && target.is_some(), window, cx);
-        let shown = timed_presence(&self.id, self.open, OPEN_MS, CLOSE_MS, window, cx);
-        if let (Some(t), Some(mut menu), Some(target)) = (shown, self.menu, target) {
-            let (height, opacity) = panel_motion(t);
+        let shown = style_presence(&self.id, self.open, MotionKey::FastSpatial, MENU_TIMED, window, cx);
+        if let (Some(p), Some(mut menu), Some(target)) = (shown, self.menu, target) {
+            let (height, opacity) = panel_motion(p, self.open);
             let menu_entries_meta: Vec<(ElementId, SharedString)> = menu
                 .entries
                 .iter()
@@ -496,7 +516,7 @@ impl RenderOnce for DropdownMenu {
                 })
                 .collect();
             menu.interactive = self.open;
-            menu.timeline = Some(t);
+            menu.progress = Some(p);
             // A menu on its way out is already dismissed
             let dismiss = self.on_dismiss.filter(|_| self.open);
             // The menu keeps its natural height, measured last frame on the unclipped content, and
@@ -623,5 +643,18 @@ mod tests {
         assert_eq!(ex.container, theme.color(ColorRole::TertiaryContainer));
         let (container, vib) = colors(&theme, true, MenuColors::Vibrant, true, false);
         assert_eq!((container, vib.container), (theme.color(ColorRole::TertiaryContainer), theme.color(ColorRole::Tertiary)));
+    }
+
+    #[test]
+    fn menu_panel_and_entry_motion_stay_bounded() {
+        let (h0, o0) = panel_motion(0.0, true);
+        let (h1, o1) = panel_motion(1.0, true);
+        assert_eq!((h0, o0), (0.0, 0.0));
+        assert_eq!((h1, o1), (1.0, 1.0));
+        let (he0, oe0) = panel_motion(0.0, false);
+        assert!(he0 > 0.0 && he0 < 1.0);
+        assert_eq!(oe0, 0.0);
+        assert_eq!(entry_opacity(0.0, true, 0, 3), 0.0);
+        assert_eq!(entry_opacity(1.0, true, 2, 3), 1.0);
     }
 }

@@ -12,3 +12,5 @@ pub const SMALL_MAX: f32 = 56.0;
 pub const ITEM_CONTAINER: ColorRole = ColorRole::SurfaceContainer;
 /// Pixels one line of wheel scrolling moves
 pub(super) const LINE: f32 = 40.0;
+/// Md3 timed scroll settle duration in ms
+pub(super) const SCROLL_ANIM_MS: f32 = 300.0;

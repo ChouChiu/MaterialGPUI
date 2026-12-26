@@ -5,7 +5,7 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, Styled, Window, div, prelude::*, px, transparent_black,
+    AnyElement, App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*, px,
 };
 
 use crate::core::theme::ActiveTheme;
@@ -30,17 +30,24 @@ pub struct Card {
     id: ElementId,
     variant: CardVariant,
     disabled: bool,
+    accessible_label: Option<SharedString>,
     on_click: Option<ClickHandler>,
     children: Vec<AnyElement>,
 }
 
 impl Card {
     pub fn new(id: impl Into<ElementId>, variant: CardVariant) -> Self {
-        Self { id: id.into(), variant, disabled: false, on_click: None, children: Vec::new() }
+        Self { id: id.into(), variant, disabled: false, accessible_label: None, on_click: None, children: Vec::new() }
     }
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Name announced by assistive technology for a clickable card
+    pub fn accessible_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.accessible_label = Some(label.into());
         self
     }
 
@@ -80,7 +87,7 @@ impl RenderOnce for Card {
                 (c(outlined::CONTAINER_COLOR), 0.0, Some(c(outlined::OUTLINE_COLOR)), outlined::CONTAINER_SHAPE)
             }
             (CardVariant::Outlined, true) => (
-                transparent_black(),
+                c(outlined::CONTAINER_COLOR),
                 0.0,
                 Some(c(outlined::DISABLED_OUTLINE_COLOR).opacity(outlined::DISABLED_OUTLINE_OPACITY)),
                 outlined::CONTAINER_SHAPE,
@@ -92,27 +99,33 @@ impl RenderOnce for Card {
         let el = div().id(self.id.clone()).flex().flex_col().overflow_hidden().bg(bg).children(self.children);
         let line = outline.map(|o| Outline::new(o, outlined::OUTLINE_WIDTH));
         match self.on_click {
-            Some(f) if !self.disabled => {
+            Some(f) => {
                 let (hovered, pressed) = match self.variant {
                     CardVariant::Elevated => (elevated::HOVER_CONTAINER_ELEVATION, elevated::PRESSED_CONTAINER_ELEVATION),
                     CardVariant::Filled => (filled::HOVER_CONTAINER_ELEVATION, filled::PRESSED_CONTAINER_ELEVATION),
                     CardVariant::Outlined => (outlined::HOVER_CONTAINER_ELEVATION, outlined::PRESSED_CONTAINER_ELEVATION),
                 };
-                let el = el.cursor_pointer().on_click(move |e, w, cx| f(e, w, cx));
+                let mut el = el.role(gpui::Role::Button);
+                if let Some(label) = self.accessible_label {
+                    el = el.aria_label(label);
+                }
+                if !self.disabled {
+                    el = el.cursor_pointer().on_click(move |e, w, cx| f(e, w, cx));
+                }
                 let surface = Surface {
                     style: theme.style,
                     layer,
                     corners: shape.corners(),
                     pressed: None,
                     height: 2.0 * r,
-                    disabled: false,
+                    disabled: self.disabled,
                     focus_ring: Some(ring),
                     elevation: Some(Elevation::new(elev, hovered, pressed, shadow)),
                     outline: line,
                 };
                 interactive(el, self.id, surface, window, cx)
             }
-            _ => {
+            None => {
                 let el = el.rounded(px(r)).shadow(elevation::shadows(elev, shadow));
                 match line {
                     Some(o) => el.relative().child(outline_layer(shape.corners(), o)).into_any_element(),

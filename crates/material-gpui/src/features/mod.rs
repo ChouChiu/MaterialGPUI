@@ -1,6 +1,10 @@
 //! Components, one module per Material component family
 //!
 //! A feature may use another feature only through items its `mod.rs` re-exports
+//!
+//! In addition to the 37 official `m3.material.io/components/` families registered in
+//! [`CATALOG`], five modules provide MD2 and Flutter Material extensions outside the M3 web
+//! catalog: `autocomplete`, `banner`, `data_table`, `refresh_indicator`, and `stepper`
 
 pub mod app_bar;
 pub mod autocomplete;
@@ -58,7 +62,7 @@ pub const CATALOG: &[CatalogEntry] = &[
         slug: "app-bars",
         md3: true,
         m3e: true,
-        variants: &["small", "center-aligned", "medium", "large", "flexible", "subtitle", "bottom"],
+        variants: &["small", "center-aligned", "search", "medium", "large", "flexible", "subtitle", "bottom"],
     },
     CatalogEntry { slug: "badges", md3: true, m3e: true, variants: &["small", "large"] },
     CatalogEntry { slug: "bottom-sheets", md3: true, m3e: true, variants: &["standard", "modal", "drag-handle"] },
@@ -99,10 +103,25 @@ pub const CATALOG: &[CatalogEntry] = &[
         slug: "lists",
         md3: true,
         m3e: true,
-        variants: &["standard", "segmented", "one-line", "two-line", "three-line", "selected"],
+        variants: &[
+            "standard",
+            "segmented",
+            "one-line",
+            "two-line",
+            "three-line",
+            "selected",
+            "expandable",
+            "reorderable",
+            "swipe-to-reveal",
+        ],
     },
     CatalogEntry { slug: "loading-indicator", md3: false, m3e: true, variants: &["indeterminate", "determinate", "contained"] },
-    CatalogEntry { slug: "menus", md3: true, m3e: true, variants: &["baseline", "vertical", "standard", "vibrant", "grouped", "dropdown"] },
+    CatalogEntry {
+        slug: "menus",
+        md3: true,
+        m3e: true,
+        variants: &["baseline", "vertical", "standard", "vibrant", "grouped", "dropdown", "segmented", "menu-bar", "submenu"],
+    },
     CatalogEntry { slug: "navigation-bar", md3: true, m3e: true, variants: &["vertical-items", "horizontal-items", "badges"] },
     CatalogEntry { slug: "navigation-drawer", md3: true, m3e: true, variants: &["standard", "modal"] },
     CatalogEntry { slug: "navigation-rail", md3: true, m3e: true, variants: &["collapsed", "expanded", "modal"] },
@@ -123,7 +142,12 @@ pub const CATALOG: &[CatalogEntry] = &[
         m3e: true,
         variants: &["standard", "centered", "range", "stops", "value-indicator", "xs", "s", "m", "l", "xl", "vertical", "inset-icon"],
     },
-    CatalogEntry { slug: "snackbar", md3: true, m3e: true, variants: &["single-line", "action", "close", "long-action"] },
+    CatalogEntry {
+        slug: "snackbar",
+        md3: true,
+        m3e: true,
+        variants: &["single-line", "action", "close", "long-action", "swipe-to-dismiss", "queue"],
+    },
     CatalogEntry {
         slug: "split-button",
         md3: false,
@@ -144,6 +168,11 @@ pub const CATALOG: &[CatalogEntry] = &[
         m3e: true,
         variants: &["dial", "input", "scroll", "vertical", "horizontal", "24-hour"],
     },
-    CatalogEntry { slug: "toolbars", md3: false, m3e: true, variants: &["docked", "floating", "standard", "vibrant", "vertical", "fab"] },
+    CatalogEntry {
+        slug: "toolbars",
+        md3: false,
+        m3e: true,
+        variants: &["docked", "floating", "standard", "vibrant", "vertical", "fab", "floating-pill-navigation"],
+    },
     CatalogEntry { slug: "tooltips", md3: true, m3e: true, variants: &["plain", "rich", "persistent"] },
 ];

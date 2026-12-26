@@ -356,8 +356,6 @@ impl RenderOnce for DatePicker {
                 let (fill, text) = if selected {
                     (Some(tk::YEAR_SELECTED_CONTAINER_COLOR), tk::YEAR_SELECTED_LABEL_TEXT_COLOR)
                 } else {
-                    let slide_x = (1.0 - month_t) * MONTH_SLIDE_DP * month_dir;
-                    body = body.opacity(month_t.max(0.25)).ml(px(slide_x));
                     (None, tk::YEAR_UNSELECTED_LABEL_TEXT_COLOR)
                 };
                 let label: SharedString = y.to_string().into();
@@ -414,8 +412,6 @@ impl RenderOnce for DatePicker {
                 if cell < lead || cell >= lead + len as usize {
                     row = row.child(div().w(px(CELL)).h(px(CELL)));
                 } else {
-                    let slide_x = (1.0 - month_t) * MONTH_SLIDE_DP * month_dir;
-                    body = body.opacity(month_t.max(0.25)).ml(px(slide_x));
                     let d = Date::new(year, month, (cell - lead + 1) as u32);
                     let (selected, in_range, band_side) = match self.selection {
                         Selection::Single(s) => (s == d, false, None),
@@ -440,8 +436,6 @@ impl RenderOnce for DatePicker {
                     } else if d == today {
                         (None, tk::DATE_TODAY_LABEL_TEXT_COLOR)
                     } else {
-                        let slide_x = (1.0 - month_t) * MONTH_SLIDE_DP * month_dir;
-                        body = body.opacity(month_t.max(0.25)).ml(px(slide_x));
                         (None, tk::DATE_UNSELECTED_LABEL_TEXT_COLOR)
                     };
                     let day_id = child_id(&self.id, format!("{year}-{month}-{}", d.day));
@@ -611,7 +605,8 @@ impl RenderOnce for DatePickerDialog {
         } else {
             "Select date"
         };
-        let mut mode = IconButton::standard(child_id(&self.id, "mode"), if inputting { "calendar_today" } else { "edit" });
+        let mut mode = IconButton::standard(child_id(&self.id, "mode"), if inputting { "calendar_today" } else { "edit" })
+            .accessible_label(if inputting { "Switch to calendar" } else { "Switch to input" });
         if let Some(f) = self.on_mode.clone() {
             mode = mode.on_click(move |e, w, cx| f(e, w, cx));
         }

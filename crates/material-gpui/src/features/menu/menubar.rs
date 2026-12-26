@@ -4,6 +4,8 @@
 //! pointer over another top-level item switches seamlessly to that menu; Left and Right arrows
 //! step between menus and Escape or an outside click closes the active menu
 
+use std::rc::Rc;
+
 use gpui::{
     Anchor, App, ClickEvent, ElementId, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, RenderOnce,
     SharedString, StatefulInteractiveElement, Styled, Window, div, point, px,
@@ -12,10 +14,10 @@ use gpui::{
 use super::Menu;
 use super::style::*;
 use crate::core::theme::ActiveTheme;
-use crate::core::tokens::{ColorRole, TypeRole};
-use crate::shared::interaction::{Surface, child_id, interactive, round};
+use crate::core::tokens::{ColorRole, MotionKey, TypeRole};
+use crate::shared::interaction::{ClickHandler, Surface, child_id, interactive, round};
 use crate::shared::overlay;
-use crate::shared::presence::timed_presence;
+use crate::shared::presence::style_presence;
 use crate::shared::text::Typeset;
 
 /// One top-level entry in a [`MenuBar`]
@@ -148,9 +150,10 @@ impl RenderOnce for MenuBar {
                 .child(interactive(btn, item.id.clone(), surface, window, cx))
                 .child(overlay::probe(&tracker, cx));
 
-            let shown = timed_presence(&child_id(&item.id, "bar-menu"), is_open, OPEN_MS, CLOSE_MS, window, cx);
-            if let (Some(t), Some(bounds)) = (shown, target) {
-                let (height_p, opacity) = panel_motion(t);
+            let popup_focus = overlay::trap_focus(&child_id(&item.id, "bar-focus"), is_open && target.is_some(), window, cx);
+            let shown = style_presence(&child_id(&item.id, "bar-menu"), is_open, MotionKey::FastSpatial, MENU_TIMED, window, cx);
+            if let (Some(p), Some(bounds)) = (shown, target) {
+                let (height_p, opacity) = panel_motion(p, is_open);
                 let measured = overlay::tracker(&child_id(&item.id, "bar-natural"), window, cx);
                 let locked_h = window.use_keyed_state(child_id(&item.id, "bar-h"), cx, |_, _| 0.0f32);
                 let cur_h = overlay::bounds(&measured, cx).map(|b| f32::from(b.size.height)).unwrap_or(0.0);
@@ -165,10 +168,21 @@ impl RenderOnce for MenuBar {
                 }
                 let mut menu = item.menu;
                 menu.interactive = is_open;
-                menu.timeline = Some(t);
+                menu.progress = Some(p);
                 let st_out = state.clone();
                 let st_keys = state.clone();
-                let body = div().relative().flex_none().occlude().child(menu).child(overlay::probe(&measured, cx));
+                let st_dismiss = state.clone();
+                let dismiss: ClickHandler = Rc::new(move |_, window, cx| {
+                    st_dismiss.update(cx, |s, cx| {
+                        s.open = None;
+                        cx.notify();
+                    });
+                    window.refresh();
+                });
+                let mut body = div().relative().flex_none().child(menu).child(overlay::probe(&measured, cx));
+                if is_open {
+                    body = body.occlude();
+                }
                 let mut popup = div()
                     .id(child_id(&item.id, "bar-popup"))
                     .flex()
@@ -188,7 +202,8 @@ impl RenderOnce for MenuBar {
                     popup = popup.child(body);
                 }
                 if is_open {
-                    popup = popup
+                    let scope = popup_focus.clone();
+                    popup = overlay::focus_scope(popup, &popup_focus, Some(dismiss))
                         .on_mouse_down_out(move |e, window, cx| {
                             if e.button == MouseButton::Left && !bounds.contains(&e.position) {
                                 let closed = st_out.update(cx, |s, cx| {
@@ -210,12 +225,12 @@ impl RenderOnce for MenuBar {
                                 return;
                             }
                             match e.keystroke.key.as_str() {
-                                "escape" => {
-                                    st_keys.update(cx, |s, cx| {
-                                        s.open = None;
-                                        cx.notify();
-                                    });
-                                    window.refresh();
+                                "up" => {
+                                    overlay::step_focus(&scope, false, window, cx);
+                                    cx.stop_propagation();
+                                }
+                                "down" => {
+                                    overlay::step_focus(&scope, true, window, cx);
                                     cx.stop_propagation();
                                 }
                                 "left" if count > 1 => {

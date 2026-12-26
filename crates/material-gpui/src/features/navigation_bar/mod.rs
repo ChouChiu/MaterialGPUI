@@ -21,9 +21,10 @@ use gpui::{
 use crate::core::motion::{TimedSpec, curve, settle};
 use crate::core::theme::ActiveTheme;
 use crate::core::tokens::{
-    ColorRole, MotionKey, TypeRole, navigation_bar as bar, navigation_bar_horizontal_item as hitem, navigation_bar_vertical_item as vitem,
+    ColorRole, MotionKey, navigation_bar as bar, navigation_bar_horizontal_item as hitem, navigation_bar_vertical_item as vitem,
 };
 use crate::features::badge::{Badge, badged};
+use crate::shared::elevation::shadows;
 use crate::shared::icon::{Icon, IconName};
 use crate::shared::interaction::{Indicator, Surface, child_id, interactive_indicator, use_state};
 use crate::shared::text::Typeset;
@@ -153,9 +154,9 @@ impl RenderOnce for NavigationBar {
         let style = theme.style;
         let expressive = style.is_expressive();
         let horizontal = self.horizontal_items && expressive;
-        let height = if expressive { bar::CONTAINER_HEIGHT } else { BASELINE_HEIGHT };
+        let height = if expressive { bar::CONTAINER_HEIGHT } else { bar::TALL_CONTAINER_HEIGHT };
         let typo = &theme.typography;
-        let label_font = if horizontal { TypeRole::LabelLarge } else { vitem::LABEL_TEXT_FONT };
+        let label_font = if horizontal { hitem::LABEL_TEXT_FONT } else { vitem::LABEL_TEXT_FONT };
         let ring = theme.color(ColorRole::Secondary);
         let mut row = div()
             .id(self.id.clone())
@@ -164,6 +165,7 @@ impl RenderOnce for NavigationBar {
             .w_full()
             .h(px(height))
             .bg(theme.color(bar::CONTAINER_COLOR))
+            .shadow(shadows(bar::CONTAINER_ELEVATION, theme.colors.shadow))
             .gap(px(bar::ITEM_BETWEEN_SPACE));
         if horizontal {
             row = row.justify_center().gap(px(HORIZONTAL_ITEM_SPACE));
@@ -177,6 +179,14 @@ impl RenderOnce for NavigationBar {
             let id = child_id(&self.id, i.to_string());
             let label = div().text_color(col.label).typeset(label_font, typo).whitespace_nowrap().child(d.label.clone());
             let item = if horizontal {
+                let large_badge = d.badge.as_ref().is_some_and(Badge::is_large);
+                let target = if active { 1.0 } else { 0.0 };
+                let fade = window.use_keyed_state(child_id(&id, "hpill"), cx, |_, _| DualTrack::at(target));
+                let fade_spec = TimedSpec::symmetric(INDICATOR_FADE_MS, curve::LINEAR);
+                if fade.update(cx, |f, cx| f.advance(style, target, MotionKey::FastEffects, settle::FADE, fade_spec, cx)) {
+                    window.request_animation_frame();
+                }
+                let alpha = fade.read(cx).value().clamp(0.0, 1.0);
                 let content = div()
                     .flex()
                     .items_center()
@@ -184,10 +194,10 @@ impl RenderOnce for NavigationBar {
                     .px(px(hitem::ACTIVE_INDICATOR_LEADING_SPACE))
                     .h(px(hitem::ACTIVE_INDICATOR_HEIGHT))
                     // A large badge overhangs the icon's end, keep it clear of the label
-                    .child(div().when(d.badge.is_some(), |e| e.mr(px(BADGE_OVERHANG))).child(destination_icon(d, active, col.icon)))
+                    .child(div().when(large_badge, |e| e.mr(px(BADGE_OVERHANG))).child(destination_icon(d, active, col.icon)))
                     .child(label);
                 // Horizontal items fill their pill completely, so the pill is the content's background
-                let pill_bg = if active { col.indicator } else { gpui::transparent_black() };
+                let pill_bg = if alpha > 0.001 { col.indicator.opacity(alpha) } else { gpui::transparent_black() };
                 div().flex().items_center().justify_center().child(content.rounded_full().bg(pill_bg))
             } else {
                 let w = if expressive { vitem::ACTIVE_INDICATOR_WIDTH } else { BASELINE_INDICATOR_WIDTH };

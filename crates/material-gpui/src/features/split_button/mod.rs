@@ -58,9 +58,9 @@ impl SplitButton {
         self
     }
 
-    /// Filled, tonal, elevated or outlined; text is not a split button style
+    /// Filled, tonal, elevated or outlined; text is not a split button style and falls back to filled
     pub fn variant(mut self, variant: ButtonVariant) -> Self {
-        self.variant = variant;
+        self.variant = if variant == ButtonVariant::Text { ButtonVariant::Filled } else { variant };
         self
     }
 
@@ -129,6 +129,7 @@ impl RenderOnce for SplitButton {
         let center_padding = (m.trailing.0 + m.trailing.1) / 2.0;
         let mut trail = Button::new(child_id(&self.id, "menu"), "", self.variant)
             .accessible_label("More options")
+            .aria_expanded(self.open)
             .size(size)
             .disabled(self.disabled)
             .icon_element(Icon::new(symbol::EXPAND).size(m.trailing_icon).rotation(-std::f32::consts::PI * p))
@@ -169,5 +170,14 @@ mod tests {
     fn sizes_read_split_tokens() {
         assert_eq!(metrics(ButtonSize::Small).inner, 4.0);
         assert_eq!(metrics(ButtonSize::ExtraLarge).trailing_icon, 50.0);
+    }
+
+    #[test]
+    fn text_variant_falls_back_to_filled() {
+        let b = SplitButton::new("split", "Send").variant(ButtonVariant::Text).open(true);
+        assert_eq!(b.variant, ButtonVariant::Filled);
+        assert!(b.open);
+        let outlined = SplitButton::new("split-o", "Send").variant(ButtonVariant::Outlined);
+        assert_eq!(outlined.variant, ButtonVariant::Outlined);
     }
 }

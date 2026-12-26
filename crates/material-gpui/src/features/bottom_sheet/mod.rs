@@ -18,10 +18,10 @@ use std::time::Instant;
 
 use gpui::{
     AnyElement, App, ClickEvent, DispatchPhase, ElementId, InteractiveElement, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent,
-    ParentElement, RenderOnce, StatefulInteractiveElement, Styled, Window, canvas, div, px,
+    ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, canvas, div, px,
 };
 
-use crate::core::motion::{Curve, TimedSpec, settle};
+use crate::core::motion::{TimedSpec, curve, settle};
 use crate::core::theme::ActiveTheme;
 use crate::core::tokens::{MotionKey, motion, scrim, sheet_bottom as tk};
 use crate::shared::elevation::shadows;
@@ -37,13 +37,14 @@ pub struct BottomSheet {
     id: ElementId,
     modal: Option<bool>,
     handle: bool,
+    accessible_label: Option<SharedString>,
     content: Vec<AnyElement>,
     on_dismiss: Option<ClickHandler>,
 }
 
 impl BottomSheet {
     pub fn standard(id: impl Into<ElementId>) -> Self {
-        Self { id: id.into(), modal: None, handle: true, content: Vec::new(), on_dismiss: None }
+        Self { id: id.into(), modal: None, handle: true, accessible_label: None, content: Vec::new(), on_dismiss: None }
     }
 
     /// A sheet over a scrim, shown while `open`
@@ -53,6 +54,12 @@ impl BottomSheet {
 
     pub fn drag_handle(mut self, handle: bool) -> Self {
         self.handle = handle;
+        self
+    }
+
+    /// Screen-reader label for the sheet container
+    pub fn accessible_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.accessible_label = Some(label.into());
         self
     }
 
@@ -98,6 +105,8 @@ impl RenderOnce for BottomSheet {
 
         let mut sheet = div()
             .id(child_id(&self.id, "sheet"))
+            .role(Role::Dialog)
+            .aria_label(self.accessible_label.unwrap_or_else(|| "Bottom sheet".into()))
             .relative()
             .occlude()
             .flex()
@@ -119,7 +128,7 @@ impl RenderOnce for BottomSheet {
                 );
             if modal.is_some() {
                 let start = drag.clone();
-                handle = handle.cursor_grab().on_mouse_down(MouseButton::Left, move |e, _, cx| {
+                handle = handle.cursor_grab().on_mouse_down(MouseButton::Left, move |e, window, cx| {
                     let now = cx.background_executor().now();
                     start.update(cx, |d, cx| {
                         let y = f32::from(e.position.y);
@@ -128,7 +137,8 @@ impl RenderOnce for BottomSheet {
                         d.velocity = 0.0;
                         d.away = false;
                         cx.notify();
-                    })
+                    });
+                    window.refresh();
                 });
             }
             sheet = sheet.child(handle);
@@ -136,8 +146,8 @@ impl RenderOnce for BottomSheet {
         sheet = sheet.children(self.content);
 
         let Some(open) = modal else { return div().flex().justify_center().w_full().child(sheet).into_any_element() };
-        let decel = Curve::Cubic(motion::EASING_LEGACY_DECELERATE_CUBIC_BEZIER);
-        let timed = TimedSpec::asymmetric(motion::DURATION_MEDIUM1, motion::DURATION_SHORT4, decel, decel);
+        let timed =
+            TimedSpec::asymmetric(motion::DURATION_MEDIUM1, motion::DURATION_SHORT4, curve::LEGACY_DECELERATE, curve::LEGACY_ACCELERATE);
         let progress = style_presence(&self.id, open, MotionKey::DefaultSpatial, timed, window, cx);
         let focus = overlay::trap_focus(&self.id, progress.is_some(), window, cx);
         let Some(p) = progress else {
@@ -146,7 +156,7 @@ impl RenderOnce for BottomSheet {
         };
         let viewport = window.viewport_size();
         let height = overlay::bounds(&tracker, cx).map_or(f32::from(viewport.height), |b| f32::from(b.size.height));
-        let snap_spec = TimedSpec::symmetric(motion::DURATION_SHORT4, decel);
+        let snap_spec = TimedSpec::symmetric(motion::DURATION_SHORT4, curve::LEGACY_DECELERATE);
         let (offset, dragging, moving) = drag.update(cx, |d, cx| {
             let moving =
                 d.from.is_none() && !d.away && d.offset.advance(theme.style, 0.0, MotionKey::DefaultSpatial, settle::PIXELS, snap_spec, cx);

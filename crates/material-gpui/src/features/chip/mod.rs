@@ -9,13 +9,16 @@ mod style;
 
 use std::rc::Rc;
 
-use gpui::{App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*, px,
+};
 
 use crate::core::color::mix;
 use crate::core::motion::{TimedSpec, curve, settle};
 use crate::core::theme::ActiveTheme;
 use crate::core::tokens::{ColorRole, Corners, MotionKey, assist_chip as assist, chips as ex};
 use crate::shared::elevation::Elevation;
+use crate::shared::geometry::lerp_corners;
 use crate::shared::icon::{Icon, IconName, symbol};
 use crate::shared::interaction::{ClickHandler, Outline, Surface, child_id, interactive};
 use crate::shared::text::Typeset;
@@ -41,6 +44,7 @@ pub struct Chip {
     kind: ChipKind,
     label: SharedString,
     icon: Option<IconName>,
+    avatar: Option<AnyElement>,
     trailing: Option<IconName>,
     selected: bool,
     elevated: bool,
@@ -56,6 +60,7 @@ impl Chip {
             kind,
             label: label.into(),
             icon: None,
+            avatar: None,
             trailing: None,
             selected: false,
             elevated: false,
@@ -84,6 +89,12 @@ impl Chip {
 
     pub fn icon(mut self, icon: impl Into<IconName>) -> Self {
         self.icon = Some(icon.into());
+        self
+    }
+
+    /// Leading 24 dp circular avatar, typically used on input chips
+    pub fn avatar(mut self, avatar: impl IntoElement) -> Self {
+        self.avatar = Some(avatar.into_any_element());
         self
     }
 
@@ -132,33 +143,60 @@ impl RenderOnce for Chip {
         let h = ex::HEIGHT;
         let (rest, selected_shape, pressed) = shapes(style.is_expressive());
         let selectable = matches!(self.kind, ChipKind::Filter | ChipKind::Input);
-        let shape = if selectable && self.selected { selected_shape } else { rest };
-        let sel_t = if selectable {
-            let anim =
-                window.use_keyed_state(child_id(&self.id, "select"), cx, |_, _| DualTrack::at(if self.selected { 1.0 } else { 0.0 }));
+        let (ct, st) = if selectable {
+            let target = if self.selected { 1.0 } else { 0.0 };
+            let color_anim = window.use_keyed_state(child_id(&self.id, "select"), cx, |_, _| DualTrack::at(target));
+            let shape_anim = window.use_keyed_state(child_id(&self.id, "select-shape"), cx, |_, _| DualTrack::at(target));
             let spec = TimedSpec::symmetric(SELECT_MS, curve::FAST_OUT_SLOW_IN);
-            if anim
-                .update(cx, |a, cx| a.advance(style, if self.selected { 1.0 } else { 0.0 }, MotionKey::FastEffects, settle::FADE, spec, cx))
-            {
+            let moving = color_anim.update(cx, |a, cx| a.advance(style, target, MotionKey::FastEffects, settle::FADE, spec, cx))
+                | shape_anim.update(cx, |a, cx| a.advance(style, target, MotionKey::FastSpatial, settle::PROGRESS, spec, cx));
+            if moving {
                 window.request_animation_frame();
             }
-            anim.read(cx).value().clamp(0.0, 1.0)
+            (color_anim.read(cx).value().clamp(0.0, 1.0), shape_anim.read(cx).value().clamp(0.0, 1.0))
         } else {
-            0.0
+            (0.0, 0.0)
         };
-        let container_bg = if selectable {
-            if col_unsel.container.a == 0.0 {
-                col_sel.container.opacity(col_sel.container.a * sel_t)
-            } else {
-                mix(col_unsel.container, col_sel.container, sel_t)
-            }
+        let corners = if selectable {
+            lerp_corners(rest.corners().resolve(h, h), selected_shape.corners().resolve(h, h), st)
         } else {
-            col.container
+            rest.corners()
         };
-        // A selected filter chip without its own icon shows a check mark
-        let auto_check = self.kind == ChipKind::Filter && self.icon.is_none() && (self.selected || sel_t > 0.05);
-        let leading = if auto_check { Some(IconName::from(symbol::CHECK)) } else { self.icon };
+        let (container_bg, label_color, icon_color, trailing_color, outline_color) = if selectable {
+            let bg =
+                if col_unsel.container.a == 0.0 { col_sel.container.opacity(ct) } else { mix(col_unsel.container, col_sel.container, ct) };
+            let outline = match (col_unsel.outline, col_sel.outline) {
+                (Some(a), Some(b)) => Some(mix(a, b, ct)),
+                (Some(a), None) if ct < 0.99 => Some(a.opacity(1.0 - ct)),
+                (None, Some(b)) if ct > 0.01 => Some(b.opacity(ct)),
+                _ => None,
+            };
+            (
+                bg,
+                mix(col_unsel.label, col_sel.label, ct),
+                mix(col_unsel.icon, col_sel.icon, ct),
+                mix(col_unsel.trailing, col_sel.trailing, ct),
+                outline,
+            )
+        } else {
+            (col.container, col.label, col.icon, col.trailing, col.outline)
+        };
+        let has_avatar = self.avatar.is_some();
+        let has_icon = self.icon.is_some();
+        // A selected filter chip without its own icon or avatar shows a check mark
+        let auto_check_slot = self.kind == ChipKind::Filter && !has_icon && !has_avatar;
+        let auto_check = auto_check_slot && (self.selected || ct > 0.05);
+        let leading = if has_avatar {
+            None
+        } else if auto_check {
+            Some(IconName::from(symbol::CHECK))
+        } else {
+            self.icon
+        };
         let has_trailing = self.trailing.is_some();
+        let (base_leading, trailing_pad) = padding(self.kind, has_avatar, has_icon, has_trailing);
+        let leading_pad =
+            if auto_check_slot { base_leading + (ex::PADDING_LEADING_WITH_LEADING_ICON - base_leading) * st } else { base_leading };
 
         let mut el = div()
             .id(self.id.clone())
@@ -169,18 +207,30 @@ impl RenderOnce for Chip {
             .items_center()
             .gap(px(ICON_LABEL_SPACE))
             .h(px(h))
-            .pl(px(if leading.is_some() { ICON_SIDE_SPACE } else { LABEL_SIDE_SPACE }))
-            .pr(px(if has_trailing { ICON_SIDE_SPACE } else { LABEL_SIDE_SPACE }))
+            .pl(px(leading_pad))
+            .pr(px(trailing_pad))
             .bg(container_bg)
-            .text_color(col.label)
+            .text_color(label_color)
             .typeset(ex::LABEL_TEXT, &theme.typography);
         if selectable {
             el = el.aria_toggled(if self.selected { gpui::Toggled::True } else { gpui::Toggled::False });
         }
         let label = self.label.clone();
-        if let Some(icon) = leading {
-            let icon_el = Icon::new(icon).size(ex::LEADING_ICON_SIZE).color(col.icon);
-            el = el.child(if auto_check { div().opacity(sel_t).child(icon_el).into_any_element() } else { icon_el.into_any_element() });
+        if let Some(avatar) = self.avatar {
+            el = el.child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .size(px(ex::AVATAR_SIZE))
+                    .rounded_full()
+                    .overflow_hidden()
+                    .child(avatar),
+            );
+        } else if let Some(icon) = leading {
+            let icon_el = Icon::new(icon).size(ex::LEADING_ICON_SIZE).color(icon_color);
+            el = el.child(if auto_check { div().opacity(ct).child(icon_el).into_any_element() } else { icon_el.into_any_element() });
         }
         el = el.child(self.label);
         let key_remove = if self.kind == ChipKind::Input && !self.disabled { self.on_trailing.clone() } else { None };
@@ -188,7 +238,7 @@ impl RenderOnce for Chip {
             let id = child_id(&self.id, "trailing");
             let action_label =
                 if icon.0.as_ref() == "close" { format!("Remove {label}") } else { format!("{}: {label}", icon.0.replace('_', " ")) };
-            let trail = div().id(id.clone()).child(Icon::new(icon).size(ex::TRAILING_ICON_SIZE).color(col.trailing));
+            let trail = div().id(id.clone()).child(Icon::new(icon).size(ex::TRAILING_ICON_SIZE).color(trailing_color));
             if let Some(f) = self.on_trailing.filter(|_| !self.disabled) {
                 let trail = trail.role(gpui::Role::Button).aria_label(action_label).cursor_pointer().on_click(move |e, w, cx| {
                     cx.stop_propagation();
@@ -196,7 +246,7 @@ impl RenderOnce for Chip {
                 });
                 let surface = Surface {
                     style,
-                    layer: col.trailing,
+                    layer: trailing_color,
                     corners: Corners::FULL,
                     pressed: None,
                     height: ex::TRAILING_ICON_SIZE,
@@ -226,14 +276,14 @@ impl RenderOnce for Chip {
         }
         let surface = Surface {
             style,
-            layer: col.label,
-            corners: shape.corners(),
+            layer: label_color,
+            corners,
             pressed: pressed.map(|k| k.corners()),
             height: h,
             disabled: self.disabled,
             focus_ring: Some(ring),
             elevation: Some(Elevation::new(col.elevation.0, col.elevation.1, col.elevation.2, shadow)),
-            outline: col.outline.map(|o| Outline::new(o, assist::FLAT_OUTLINE_WIDTH)),
+            outline: outline_color.map(|o| Outline::new(o, assist::FLAT_OUTLINE_WIDTH)),
         };
         interactive(el, self.id, surface, window, cx)
     }
@@ -258,5 +308,16 @@ mod tests {
         assert_eq!(c.container, theme.color(ColorRole::SecondaryContainer));
         assert!(c.outline.is_none());
         assert!(colors(&theme, ChipKind::Assist, true, false, false).outline.is_some());
+    }
+
+    #[test]
+    fn input_chip_avatar_and_token_paddings() {
+        assert_eq!(padding(ChipKind::Input, true, false, true), (ex::PADDING_LEADING_WITH_AVATAR, ex::PADDING_TRAILING));
+        assert_eq!(padding(ChipKind::Input, false, false, false), (ex::INPUT_PADDING_LEADING, ex::INPUT_PADDING_TRAILING));
+        assert_eq!(padding(ChipKind::Input, false, true, true), (ex::PADDING_LEADING_WITH_LEADING_ICON, ex::PADDING_TRAILING));
+        assert_eq!(padding(ChipKind::Filter, false, false, false), (ex::FILTER_PADDING_LEADING, ex::FILTER_PADDING_TRAILING));
+
+        let chip = Chip::input("person", "Alex").avatar(div());
+        assert!(chip.avatar.is_some());
     }
 }

@@ -22,20 +22,21 @@ mod style;
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, AnyElement, App, AppContext, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement, IntoElement,
-    MouseButton, ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Subscription, Window, div, point, px,
+    Anchor, AnyElement, App, AppContext, ClickEvent, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
+    IntoElement, MouseButton, ParentElement, Render, SharedString, Styled, Subscription, Window, div, point, px,
 };
 
 use crate::core::color::mix;
 use crate::core::theme::ActiveTheme;
-use crate::core::tokens::{motion, search_bar as bar, search_view as view};
+use crate::core::tokens::{MotionKey, motion, search_bar as bar, search_view as view};
 use crate::features::icon_button::IconButton;
 use crate::shared::elevation::shadows;
 use crate::shared::feedback_clip;
 use crate::shared::icon::{Icon, IconName};
-use crate::shared::interaction::{child_id, round};
+use crate::shared::interaction::{ClickHandler, child_id, round};
 use crate::shared::overlay;
-use crate::shared::presence::timed_presence;
+use crate::shared::presence::style_presence;
+use crate::shared::scroll::SmoothScroll;
 use crate::shared::text::Typeset;
 use crate::shared::text_input::{TextInput, TextInputEvent};
 
@@ -58,10 +59,16 @@ pub enum SearchEvent {
     Closed,
 }
 
+struct TrailingAction {
+    icon: IconName,
+    label: Option<SharedString>,
+    on_click: Option<ClickHandler>,
+}
+
 pub struct SearchBar {
     id: ElementId,
     input: Entity<TextInput>,
-    trailing: Vec<IconName>,
+    trailing: Vec<TrailingAction>,
     avatar: Option<SharedString>,
     mode: SearchViewMode,
     suggestions: Option<Suggestions>,
@@ -118,7 +125,18 @@ impl SearchBar {
     }
 
     pub fn trailing_icon(mut self, icon: impl Into<IconName>) -> Self {
-        self.trailing.push(icon.into());
+        self.trailing.push(TrailingAction { icon: icon.into(), label: None, on_click: None });
+        self
+    }
+
+    /// Add a trailing icon button with an accessible label and click handler
+    pub fn trailing_action(
+        mut self,
+        icon: impl Into<IconName>,
+        label: impl Into<SharedString>,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.trailing.push(TrailingAction { icon: icon.into(), label: Some(label.into()), on_click: Some(Rc::new(on_click)) });
         self
     }
 
@@ -169,6 +187,7 @@ impl SearchBar {
         let empty = self.input.read(cx).is_empty();
         let leading: AnyElement = if active {
             IconButton::standard(("search-back", cx.entity_id()), "arrow_back")
+                .accessible_label("Back")
                 .content_color(view::HEADER_LEADING_ICON_COLOR)
                 .on_click(cx.listener(|this, _, w, cx| this.close(w, cx)))
                 .into_any_element()
@@ -211,13 +230,20 @@ impl SearchBar {
         if active && !empty {
             row = row.child(
                 IconButton::standard(("search-clear", cx.entity_id()), "close")
+                    .accessible_label("Clear")
                     .content_color(view::HEADER_TRAILING_ICON_COLOR)
                     .on_click(cx.listener(|this, _, _, cx| this.input.update(cx, |i, cx| i.set_text("", cx)))),
             );
         }
         if !active {
-            for (i, icon) in self.trailing.iter().enumerate() {
-                row = row.child(IconButton::standard(("search-trailing", i), icon.clone()).content_color(bar::TRAILING_ICON_COLOR));
+            for (i, action) in self.trailing.iter().enumerate() {
+                let mut btn = IconButton::standard(child_id(&self.id, format!("trailing-{i}")), action.icon.clone())
+                    .accessible_label(action.label.clone().unwrap_or_else(|| action.icon.0.clone()))
+                    .content_color(bar::TRAILING_ICON_COLOR);
+                if let Some(cb) = action.on_click.clone() {
+                    btn = btn.on_click(move |e, w, cx| cb(e, w, cx));
+                }
+                row = row.child(btn);
             }
             if let Some(a) = self.avatar.clone() {
                 row = row.child(
@@ -256,27 +282,25 @@ impl Render for SearchBar {
             .h(px(bar::CONTAINER_HEIGHT))
             .child(overlay::probe(&tracker, cx));
         // The view stays built while it closes; `t` is how far it is open
-        let Some(timeline) = timed_presence(&self.id, active, TRANSITION_MS, TRANSITION_MS, window, cx) else {
+        let Some(p) = style_presence(&self.id, active, MotionKey::DefaultSpatial, SEARCH_TIMED, window, cx) else {
             let header = self.header(bar::CONTAINER_HEIGHT, false, cx);
             return root
                 .child(header.rounded_full().bg(theme.color(bar::CONTAINER_COLOR)).shadow(shadows(bar::CONTAINER_ELEVATION, shadow)))
                 .into_any_element();
         };
-        let raw = timeline.value;
-        let t = if timeline.entering { emphasized(raw) } else { 1.0 - emphasized(1.0 - raw) };
-        let list_opacity = if timeline.entering { reveal(raw, 133.0, 233.0) } else { 1.0 - reveal(1.0 - raw, 133.0, 233.0) };
-        let divider_opacity = if timeline.entering {
-            reveal(raw, 0.0, motion::DURATION_SHORT2)
-        } else {
-            1.0 - reveal(1.0 - raw, 0.0, motion::DURATION_SHORT2)
-        };
+        let t = p.clamp(0.0, 1.0);
+        let list_opacity = reveal(t, 133.0, 233.0);
+        let divider_opacity = reveal(t, 0.0, motion::DURATION_SHORT2);
         let lerp = |a: f32, b: f32| a + (b - a) * t;
         let results = self.suggestions.clone().map(|f| f(&query, window, cx)).unwrap_or_default();
         let divider = div().w_full().h(px(DIVIDER_THICKNESS)).bg(theme.color(view::DIVIDER_COLOR)).opacity(divider_opacity);
         let container = mix(theme.color(bar::CONTAINER_COLOR), theme.color(view::CONTAINER_COLOR), t);
         match self.mode {
             SearchViewMode::Docked => {
-                let Some(target) = overlay::bounds(&tracker, cx) else { return root.into_any_element() };
+                let Some(target) = overlay::bounds(&tracker, cx) else {
+                    window.request_animation_frame();
+                    return root.into_any_element();
+                };
                 let header_height = lerp(bar::CONTAINER_HEIGHT, view::DOCKED_HEADER_CONTAINER_HEIGHT);
                 let header = self.header(header_height, active, cx);
                 // M3 Expressive uses the contained style: the results drop down in their own box
@@ -290,16 +314,21 @@ impl Render for SearchBar {
                 // window and scrolled beyond it, measured last frame, and are revealed from the
                 // top by a clip that grows with the view
                 let measured = overlay::tracker(&child_id(&self.id, "results"), window, cx);
-                let natural = overlay::bounds(&measured, cx).map_or(0.0, |b| f32::from(b.size.height));
-                let list = div()
-                    .id(("search-docked-results", cx.entity_id()))
-                    .flex()
-                    .flex_col()
-                    .min_h(px((min_total - chrome).max(0.0)))
-                    .max_h(px((max_total - chrome).max(0.0)))
-                    .overflow_y_scroll()
-                    .pb(px(VIEW_BOTTOM))
-                    .child(div().opacity(list_opacity).children(results));
+                let locked_h = window.use_keyed_state(child_id(&self.id, "results-h"), cx, |_, _| 0.0f32);
+                let cur_h = overlay::bounds(&measured, cx).map_or(0.0, |b| f32::from(b.size.height));
+                let natural = locked_h.update(cx, |h, _| {
+                    if cur_h > 1.0 && (*h <= 1.0 || t >= 0.995) {
+                        *h = cur_h;
+                    }
+                    (*h > 1.0).then_some(*h)
+                });
+                if natural.is_none() && t < 0.995 {
+                    window.request_animation_frame();
+                }
+                let list = div().flex().flex_col().min_h(px((min_total - chrome).max(0.0))).max_h(px((max_total - chrome).max(0.0))).child(
+                    SmoothScroll::vertical(child_id(&self.id, "docked-results"))
+                        .child(div().flex().flex_col().pb(px(VIEW_BOTTOM)).opacity(list_opacity).children(results)),
+                );
                 let mut body = div().relative().flex().flex_col().flex_none();
                 let elevation = shadows(lerp(bar::CONTAINER_ELEVATION, view::CONTAINER_ELEVATION), shadow);
                 body = if contained {
@@ -310,16 +339,26 @@ impl Render for SearchBar {
                     body.child(divider).child(list)
                 };
                 let body = body.child(overlay::probe(&measured, cx));
-                let mut reveal = div().flex().flex_col().overflow_hidden();
-                reveal = if contained {
-                    // The dropdown casts its own shadow, so the clip reaches past it on the sides
-                    // and below by the shadow's extent, with margins that keep the layout
-                    let e = DOCKED_DROPDOWN_SHADOW;
-                    reveal.h(px(natural * t + e)).mx(px(-e)).px(px(e)).mb(px(-e)).pb(px(e))
+                let mut reveal = div().flex().flex_col();
+                if t < 0.995 {
+                    reveal = reveal.overflow_hidden();
+                    reveal = if contained {
+                        // The dropdown casts its own shadow, so the clip reaches past it on the sides
+                        // and below by the shadow's extent, with margins that keep the layout
+                        let e = DOCKED_DROPDOWN_SHADOW;
+                        match natural {
+                            Some(h) => reveal.h(px(h * t + e)).mx(px(-e)).px(px(e)).mb(px(-e)).pb(px(e)).child(body),
+                            None => reveal.relative().h(px(0.0)).opacity(0.0).child(div().absolute().top_0().left_0().w_full().child(body)),
+                        }
+                    } else {
+                        match natural {
+                            Some(h) => reveal.h(px(h * t)).child(body),
+                            None => reveal.relative().h(px(0.0)).opacity(0.0).child(div().absolute().top_0().left_0().w_full().child(body)),
+                        }
+                    };
                 } else {
-                    reveal.h(px(natural * t))
-                };
-                let reveal = reveal.child(body);
+                    reveal = reveal.child(body);
+                }
                 // Occludes the page, so the list below an open view gets no hover or clicks
                 let mut panel = div().id(("search-view", cx.entity_id())).occlude().flex().flex_col().w(target.size.width);
                 panel = if contained {
@@ -365,12 +404,10 @@ impl Render for SearchBar {
                     .child(header.flex_none())
                     .child(divider.flex_none())
                     .child(
-                        div()
-                            .id(("search-results", cx.entity_id()))
-                            .flex_1()
-                            .min_h_0()
-                            .overflow_y_scroll()
-                            .child(div().opacity(list_opacity).children(results)),
+                        div().flex_1().min_h_0().child(
+                            SmoothScroll::vertical(child_id(&self.id, "full-results"))
+                                .child(div().flex().flex_col().opacity(list_opacity).children(results)),
+                        ),
                     );
                 let panel = overlay::focus_scope(panel, &self.view_focus, dismiss);
                 root = root.child(overlay::modal(("search-layer", cx.entity_id()), None, [panel.into_any_element()], window));
