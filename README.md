@@ -22,14 +22,14 @@ All 37 component families on m3.material.io are implemented and registered in `f
 | Badges, banners, dividers, cards, lists (expandable, reorderable, swipe-to-reveal), data table, carousel, linear and circular progress, loading and refresh indicators | Done |
 | Text fields (with desktop context menu), autocomplete, scroll fields, search, date and time pickers | Done |
 | Tooltips, snackbar (swipe-to-dismiss and queue), dialogs, bottom and side sheets, stepper | Done |
-| App bars (with scroll-linked collapse), toolbars, tabs, navigation bar, rail and drawer | Done |
+| App bars (small, center-aligned, search, medium, large with scroll-linked collapse), toolbars, tabs, navigation bar, rail and drawer | Done |
 | Material Symbols and Roboto Flex bundling | Done |
 
 The color spec follows the design style: M3 uses the 2021 color rules and M3 Expressive the 2025 ones, `Theme::spec` overrides it
 
 ## Gallery
 
-`cargo run -p gallery` opens a demo app with a navigation rail and seven scenes built only from this crate: Mail, Photos, Music, Settings, Trips, Theme and a categorized Components catalog sandbox. Every component family appears in at least one scene, and Theme switches the design style, brightness, source color, scheme variant and contrast for the whole app
+`cargo run -p gallery` opens a demo app with a navigation rail and seven scenes built only from this crate: Mail, Photos, Music, Settings, Trips, Theme and a categorized Components catalog sandbox, where every component family appears in at least one scene and Theme switches the design style, brightness, source color, scheme variant and contrast for the whole app
 
 Photos and album covers are CC0 photography and public domain paintings from Wikimedia Commons, pinned in `xtask/art.lock` and credited in [CREDITS.md](crates/gallery/assets/art/CREDITS.md)
 

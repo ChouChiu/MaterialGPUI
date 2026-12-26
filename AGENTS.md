@@ -38,7 +38,7 @@ crates/material-gpui/src/
   features/    one directory per component family (button, fab, chip, ...), public API in its mod.rs, sizes, colors and shapes in its style.rs
 crates/gallery/src/
   app/         window, navigation, theme controls
-  features/    one demo scene per page (mail, photos, music, settings, trips, theme)
+  features/    one demo scene per page (mail, photos, music, settings, trips, theme, components)
 xtask/src/     token generation, spec audit, font subsetting
 ```
 
@@ -60,7 +60,7 @@ Dependency direction is `core` <- `platform` / `shared` <- `features`, never the
 - Files under `core/tokens/generated` are produced by `cargo xtask tokens gen`, never edit them by hand
 - Upstream sources are never committed: `xtask/tokens.lock` and `xtask/fonts.lock` pin them by commit and sha256, and xtask downloads them into `target/`
 - Springs come from `core::motion::spring` and settle at a `core::motion::settle` threshold; hand-stepped springs advance through `shared::spring::frame`, which honours `App::reduce_motion`
-- Surfaces that come and go (dialogs, sheets, menus, tooltips, snackbars) take their enter and exit progress from `shared::presence::presence`
+- Surfaces that come and go (dialogs, sheets, menus, tooltips, snackbars) take their enter and exit progress from `shared::presence::presence` or `shared::presence::style_presence` (backed by `shared::tween::DualTrack` for `Md3` timed curves and `M3e` springs)
 - Fonts under `assets/fonts` are produced by `cargo xtask fonts build` from the sources pinned in `xtask/fonts.lock`, never replace them by hand
 - Gallery images under `crates/gallery/assets/art` are produced by `cargo xtask art build` from CC0 or public domain sources pinned in `xtask/art.lock`, each with a `credit` line; add images only through the lock
 - Icons are Material Symbols names drawn through `shared::icon::Icon`, never literal glyph characters

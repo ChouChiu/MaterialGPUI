@@ -1,39 +1,27 @@
 # MD3 verification record
 
-2026-11-13
+2026-12-26
 
 ## Changes
 
-- Split buttons use dedicated menu icon sizes, a standard motion scheme for 180 degree rotation, selected state layers and animated hover and focus corners
-- Shared interaction feedback honors reduced motion, clears cancelled and disabled presses, and stops requesting frames after a held ripple finishes growing
-- Desktop ripples follow Flutter `InkRipple` on user request, with slow held expansion, acceleration on release and separate cancellation timing
-- Shared presses belong to the innermost target, preventing nested cards and chip actions from starting two gestures
-- Switch feedback covers the whole track and follows the thumb, while sliders show animated hover, focus and held overlays
-- Text field trailing actions, chip deletion, calendar month switching and time selector buttons share the same feedback path
-- Slider and time dial input respects occluding surfaces, and unrelated mouse-button releases no longer end left-button drags
-- Search result hover layers and held ripples intersect the actual rounded ancestor bounds, including scrolled results
-- Theme exposes semantic color roles and six HCT tonal palettes in separate tabs, with responsive grids, hexadecimal inspection and readable sample labels
-- Color schemes retain the palettes from the same dynamic scheme used to resolve roles and compute only the requested brightness
-- Tooltip geometry and presence are created while showing or exiting, tonal samples are cached by color configuration
-- KDE accent parsing rejects malformed channels rather than shifting them
-- Token checks format through stdin, propagate formatter failures and leave no temporary candidate file
-- Removed 91 old incremental build caches, about 3.5 GiB, and the obsolete token-check temporary file
+- Upgraded to official `gpui 0.3.0` (`zed-industries/gpui`) and refreshed Material 3 tokens to v41.1.19+ (`androidx@3dba9d2e51fe`, all 121 Compose token modules consumed)
+- Implemented `core::spacing` (`tokens::measurement`), `TopAppBar::search` (M3 Expressive search app bar), and `Chip::avatar` for input chips
+- Added dual-track motion (`shared::tween::DualTrack` and `shared::presence::style_presence`) so `Md3` follows Flutter 3.50.3 timed curves while `M3e` runs physics springs, fixed exit-curve inversion in `style_presence`, and kept docked `Search` visible under reduced motion
+- Added five extended MD2 and Flutter widgets outside the M3 web catalog: `Autocomplete`, `MaterialBanner`, `DataTable`, `RefreshIndicator` and `Stepper`, plus `MenuBar`, cascading submenus, expandable/reorderable/swipe-to-reveal lists and floating-pill navigation toolbars
+- Improved `MaterialBanner` surface separation (`SurfaceContainerHigh` with top and bottom dividers) and responsive wide-desktop inline action layout
+- Expanded the gallery to seven scenes by adding the categorized `Components` sandbox, wired `Mail` pull-to-refresh to the list `ScrollHandle`, added presence animation for the `Settings` standard side sheet, and gated M3 Expressive-only demos cleanly in `Md3`
+- Hardened component interactions: `capture_any_mouse_down` calls `window.refresh()` on drag/swipe start, `ColorSpec::Spec2026` is covered by WCAG contrast tests, and `CATALOG` variants match all implemented variants
 
 ## Verification
 
 - Workspace tests, architecture checks, rustfmt and clippy with warnings denied
 - Library cross-checks for Windows MSVC and macOS ARM64, plus a build without default features
-- Catalog audit reports 36 upstream component families and 36 registered implementations
+- Catalog audit reports 37 upstream component families and 37 registered implementations, alongside 5 documented MD2 and Flutter extension modules
 - Token, embedded font and gallery artwork checks
-- Six scenes across both styles and both brightness modes, plus narrow and wide Theme layouts
-- Search first and last row hover, expanding and held ripples, baseline search and scrolled results
+- Seven scenes (Mail, Photos, Music, Settings, Trips, Theme and Components) checked across both styles and both brightness modes
 - Desktop feedback regressions exercise 27 targets in both styles, including held feedback visibility, repeated pointer jitter, one release action, nested targets and outside cancellation
-- Dedicated regressions cover slider occlusion, unrelated mouse-button release, dragging outside, disable and re-enable, plus text field trailing feedback and focus ownership
-- Native Linux gallery startup checked for 8 seconds and ended by timeout without a startup error
-- Contrast assertions cover 432 scheme configurations and 14 foreground/background pairs per configuration
+- Contrast assertions cover all scheme configurations including `ColorSpec::Spec2026` and 14 foreground/background pairs per configuration
 - Performance bench checks full rebuilds and requested idle frames, static scenes remain at zero recurring idle animation and reduced motion stops looping indicators
-
-Theme adds approximately 0.6 ms of full-rebuild CPU work for its additional controls and inspection in an alternating local comparison, about 1.9 ms versus 1.3 ms before the changes
 
 These timings cover CPU layout and painting into the scene rather than GPU presentation, and vary with machine load
 
@@ -49,11 +37,12 @@ The rounded feedback clip limits state layers and ripples, it is not a general t
 
 ## Official sources
 
+- [App bars overview](https://m3.material.io/components/app-bars/overview) and [specs](https://m3.material.io/components/app-bars/specs)
 - [Split button overview](https://m3.material.io/components/split-button/overview), [specs](https://m3.material.io/components/split-button/specs) and [motion guidelines](https://m3.material.io/components/split-button/guidelines)
-- [Color roles and pairing](https://m3.material.io/styles/color/roles)
+- [Color roles and pairing](https://m3.material.io/styles/color/roles) and [spacing tokens](https://m3.material.io/styles/spacing/tokens)
 - [Applying interaction states](https://m3.material.io/foundations/interaction/states/applying-states)
-- [Flutter desktop InkRipple implementation](https://github.com/flutter/flutter/blob/stable/packages/flutter/lib/src/material/ink_ripple.dart)
-- [Flutter switch implementation](https://github.com/flutter/flutter/blob/stable/packages/flutter/lib/src/material/switch.dart), [slider implementation](https://github.com/flutter/flutter/blob/stable/packages/flutter/lib/src/material/slider.dart) and [slider overlay](https://api.flutter.dev/flutter/material/RoundSliderOverlayShape-class.html)
+- [Flutter desktop InkRipple implementation](https://github.com/flutter/flutter/blob/3.50.3/packages/flutter/lib/src/material/ink_ripple.dart)
+- [Flutter switch implementation](https://github.com/flutter/flutter/blob/3.50.3/packages/flutter/lib/src/material/switch.dart), [slider implementation](https://github.com/flutter/flutter/blob/3.50.3/packages/flutter/lib/src/material/slider.dart) and [banner implementation](https://github.com/flutter/flutter/blob/3.50.3/packages/flutter/lib/src/material/banner.dart)
 - [Switch specs](https://m3.material.io/components/switch/specs), [slider specs](https://m3.material.io/components/sliders/specs), [chip specs](https://m3.material.io/components/chips/specs) and [text field specs](https://m3.material.io/components/text-fields/specs)
 - [Date picker specs](https://m3.material.io/components/date-pickers/specs), [time picker specs](https://m3.material.io/components/time-pickers/specs) and [bottom sheet specs](https://m3.material.io/components/bottom-sheets/specs)
 - [Search overview](https://m3.material.io/components/search/overview) and [specs](https://m3.material.io/components/search/specs)
