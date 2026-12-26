@@ -11,7 +11,7 @@
 //! Spec: <https://m3.material.io/components/lists/specs>
 
 use gpui::prelude::FluentBuilder;
-use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, px};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, ScrollHandle, Styled, div, px};
 use material_gpui::core::tokens::{navigation_rail_collapsed as collapsed_rail, navigation_rail_expanded as expanded_rail};
 use material_gpui::features::badge::Badge;
 use material_gpui::features::banner::MaterialBanner;
@@ -223,6 +223,7 @@ pub fn scene(demo: &Demo, inputs: &Inputs, window: &mut gpui::Window, cx: &mut C
         List::new("mail-cards").segmented(true).items(items).into_any_element()
     };
     let compose = ExtendedFab::new("compose", "Compose").icon("edit").on_click(set(cx, |d| d.compose = true));
+    let list_scroll = window.use_keyed_state("mail-list-scroll-handle", cx, |_, _| ScrollHandle::new()).read(cx).clone();
     let list_pane = div()
         .relative()
         .flex()
@@ -249,13 +250,29 @@ pub fn scene(demo: &Demo, inputs: &Inputs, window: &mut gpui::Window, cx: &mut C
                     "mail-refresh",
                     demo.mail_refreshing,
                     material_gpui::shared::scroll::SmoothScroll::vertical("mail-list-scroll")
+                        .handle(list_scroll.clone())
                         .child(div().px(px(space::MARGIN)).pb(px(96.0)).child(list)),
                 )
+                .scroll_handle(list_scroll)
                 .on_refresh({
-                    let l = cx.listener(|this, _: &(), _, cx| {
-                        this.demo.mail_refreshing = false;
-                        this.demo.mail_banner = false;
+                    let l = cx.listener(|this, _: &(), window, cx| {
+                        this.demo.mail_refreshing = true;
                         cx.notify();
+                        let entity = cx.entity().clone();
+                        window
+                            .spawn(cx, async move |cx| {
+                                cx.background_executor().timer(std::time::Duration::from_millis(900)).await;
+                                cx.update(|window, cx| {
+                                    entity.update(cx, |this, cx| {
+                                        this.demo.mail_refreshing = false;
+                                        this.demo.mail_banner = false;
+                                        cx.notify();
+                                    });
+                                    window.refresh();
+                                })
+                                .ok();
+                            })
+                            .detach();
                     });
                     move |w, cx| l(&(), w, cx)
                 }),
@@ -429,6 +446,7 @@ fn reading_pane(demo: &Demo, compact: bool, theme: &Theme, cx: &mut Context<Gall
         .flex_col()
         .gap(px(space::PANE))
         .px(px(24.0))
+        .pt(px(20.0))
         .pb(px(24.0))
         .child(text(TypeRole::HeadlineSmall, ColorRole::OnSurface, m.subject, theme))
         .child(sender)

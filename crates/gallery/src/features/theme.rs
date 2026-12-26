@@ -382,7 +382,7 @@ fn shape_and_motion(theme: &Theme) -> Div {
             .child(text(TypeRole::LabelSmall, R::OnSecondaryContainer, format!("{r:.0} dp"), theme))
     });
     let mode_summary = if theme.style.is_expressive() {
-        "M3 Expressive · physics springs (damping 0.6–0.8, expressive spatial & effects)"
+        "M3 Expressive · physics springs (spatial damping 0.6–0.8, effects 1.0)"
     } else {
         "M3 Baseline · Flutter 3.50.3 timed curves (emphasized, standard, legacy cubic)"
     };

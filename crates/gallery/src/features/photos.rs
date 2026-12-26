@@ -224,7 +224,7 @@ pub fn scene(demo: &Demo, window: &mut Window, cx: &mut Context<Gallery>) -> Any
         .child(text(
             TypeRole::BodyMedium,
             ColorRole::OnSurfaceVariant,
-            "All gallery photos and album covers are built reproducibly via xtask/art.lock from Wikimedia Commons CC0 and public domain archives.",
+            "Original resolution backups with CC0 and public domain photography from Wikimedia Commons",
             &theme,
         ));
     let body = div()

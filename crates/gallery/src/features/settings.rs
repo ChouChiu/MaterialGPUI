@@ -6,7 +6,9 @@
 //! opens the time picker dialog, reset asks in a dialog with an icon and help opens a standard
 //! side sheet beside the content. The dark theme switch drives the real theme
 
-use gpui::{AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, px};
+use gpui::{AnyElement, App, Context, ElementId, IntoElement, ParentElement, SharedString, Styled, Window, div, px};
+use material_gpui::core::motion::{TimedSpec, curve};
+use material_gpui::core::tokens::MotionKey;
 use material_gpui::features::app_bar::TopAppBar;
 use material_gpui::features::card::{Card, CardVariant};
 use material_gpui::features::checkbox::Checkbox;
@@ -24,6 +26,7 @@ use material_gpui::features::switch::Switch;
 use material_gpui::features::time_picker::{Time, TimePicker, TimePickerDialog};
 use material_gpui::prelude::*;
 use material_gpui::shared::icon::Icon;
+use material_gpui::shared::presence::style_presence;
 
 use super::space;
 use super::{Demo, Inputs, Snack, layout, set, slide, text};
@@ -49,7 +52,7 @@ fn switch(id: &'static str, label: &'static str, bit: u32, demo: &Demo, cx: &mut
     Switch::new(id, demo.toggles & bit != 0).accessible_label(label).on_click(set(cx, move |d| d.toggles ^= bit)).into_any_element()
 }
 
-pub fn scene(demo: &Demo, inputs: &Inputs, _window: &mut Window, cx: &mut Context<Gallery>) -> AnyElement {
+pub fn scene(demo: &Demo, inputs: &Inputs, window: &mut Window, cx: &mut Context<Gallery>) -> AnyElement {
     let theme = cx.theme().clone();
     let expressive = theme.style.is_expressive();
 
@@ -258,16 +261,20 @@ pub fn scene(demo: &Demo, inputs: &Inputs, _window: &mut Window, cx: &mut Contex
     // One centered column holds the large title and the list, so both share its 16 dp inset
     // however wide the window is
     let mut body = div().flex().justify_center().items_start().gap(px(space::PANE)).child(content);
-    if help_open {
-        body =
-            body.child(div().h(px(520.0)).child(SideSheet::standard("help-sheet", "Help").on_dismiss(set(cx, |d| d.help = false)).child(
+    let help_id = ElementId::Name("settings-help-presence".into());
+    let help_timed = TimedSpec::asymmetric(250.0, 200.0, curve::LEGACY_DECELERATE, curve::LEGACY_ACCELERATE);
+    if let Some(p) = style_presence(&help_id, help_open, MotionKey::DefaultSpatial, help_timed, window, cx) {
+        let p = p.clamp(0.0, 1.0);
+        body = body.child(div().h(px(520.0)).w(px(320.0 * p)).overflow_hidden().opacity(p).child(
+            SideSheet::standard("help-sheet", "Help").on_dismiss(set(cx, |d| d.help = false)).child(
                 div().flex().flex_col().gap(px(space::GROUP)).child(text(
                     TypeRole::BodyMedium,
                     ColorRole::OnSurfaceVariant,
                     "Settings sync to every device you sign in to. Changes to display and sound apply right away",
                     &theme,
                 )),
-            )));
+            ),
+        ));
     }
 
     let bedtime = TimePickerDialog::new(
